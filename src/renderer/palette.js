@@ -1,0 +1,318 @@
+'use strict';
+/* Parancspaletta (Ctrl+K), snippetek, export, összehasonlítás, üzenet szerkesztés */
+
+const PALETTE = { open: false, query: '', index: 0, items: [] };
+function snippetList() { return state.snippets || []; }
+
+/* --------------------------- snippet beszúrás --------------------------- */
+function insertIntoComposer(text, { submit = false } = {}) {
+  const ta = $('#composerInput');
+  if (!ta || !state.convId || !state.conversation) { toast('Előbb válassz egy beszélgetést.', 'error'); return; }
+  const start = ta.selectionStart ?? ta.value.length;
+  const end = ta.selectionEnd ?? ta.value.length;
+  const before = ta.value.slice(0, start);
+  const after = ta.value.slice(end);
+  const needsSpace = before && !/\s$/.test(before);
+  const ins = (needsSpace ? ' ' : '') + text;
+  ta.value = before + ins + after;
+  const pos = (before + ins).length;
+  ta.focus();
+  try { ta.setSelectionRange(pos, pos); } catch (_) { /* ignore */ }
+  ui.drafts.set(state.convId, ta.value);
+  if (typeof autosizeComposer === 'function') autosizeComposer();
+  if (typeof updateSendBtn === 'function') updateSendBtn();
+  if (submit) submitComposer();
+}
+
+function openSnippetPicker() {
+  const list = snippetList();
+  openModal(`${modalHeader('Snippet beszúrása', 'Kattints a beírómezőbe illesztendő szövegre.')}
+    <div class="modal-body">
+      <div class="snip-list">${list.length ? list.map((s) => `<button type="button" class="snip-pick" data-snip-pick="${esc(s.id)}">
+        <span class="snip-title">${I('note', 13)} ${esc(s.title)}</span>
+        <span class="snip-text">${esc(String(s.text || '').replace(/\s+/g, ' ').slice(0, 160))}</span>
+      </button>`).join('') : '<div class="kb-docs-empty">Még nincs snippet. Hozz létre egyet a kezelőben.</div>'}</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="snipPickManage">${I('settings', 14)} Snippetek kezelése</button><button class="btn btn-primary" data-close-modal>Bezárás</button></div>`, { medium: true });
+  $$('[data-snip-pick]').forEach((b) => b.addEventListener('click', () => {
+    const s = snippetList().find((x) => x.id === b.dataset.snipPick);
+    closeModal(true);
+    if (s) { insertIntoComposer(s.text); toast(`„${s.title}” beszúrva.`); }
+  }));
+  const m = $('#snipPickManage');
+  if (m) m.addEventListener('click', () => { closeModal(true); openSnippetManager(); });
+}
+
+/* --------------------------- snippet kezelő ----------------------------- */
+function openSnippetManager() {
+  const list = snippetList();
+  openModal(`${modalHeader('Snippetek', 'Gyorsszövegek, amelyeket egy kattintással a beírómezőbe illeszthetsz.')}
+    <div class="modal-body">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <span class="field-hint">${list.length} snippet · a beírómezőben a toll ikonnal vagy Ctrl+K-val érhetők el</span>
+        <button class="btn btn-primary btn-sm" id="snipNew">${I('plus', 14)} Új snippet</button>
+      </div>
+      <div class="snip-list">${list.length ? list.map((s) => `<div class="snip-row" data-snip="${esc(s.id)}">
+        <div class="snip-main">
+          <div class="snip-title">${esc(s.title)}</div>
+          <div class="snip-text">${esc(String(s.text || '').replace(/\s+/g, ' ').slice(0, 160))}</div>
+        </div>
+        <div class="snip-actions">
+          <button class="btn btn-soft btn-sm" data-snip-use="${esc(s.id)}" title="Beszúrás a beírómezőbe">${I('send', 12)} Beszúrás</button>
+          <button class="icon-btn sm" data-snip-edit="${esc(s.id)}" title="Szerkesztés">${I('edit', 13)}</button>
+          <button class="icon-btn sm danger" data-snip-del="${esc(s.id)}" title="Törlés">${I('trash', 13)}</button>
+        </div>
+      </div>`).join('') : '<div class="kb-docs-empty">Még nincs snippet.</div>'}</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close-modal>Bezárás</button></div>`, { wide: true });
+  const n = $('#snipNew'); if (n) n.addEventListener('click', () => openSnippetForm(null));
+  $$('[data-snip-use]').forEach((b) => b.addEventListener('click', () => {
+    const s = snippetList().find((x) => x.id === b.dataset.snipUse);
+    closeModal(true);
+    if (s) { insertIntoComposer(s.text); toast(`„${s.title}” beszúrva.`); }
+  }));
+  $$('[data-snip-edit]').forEach((b) => b.addEventListener('click', () => {
+    const s = snippetList().find((x) => x.id === b.dataset.snipEdit);
+    if (s) openSnippetForm(s);
+  }));
+  $$('[data-snip-del]').forEach((b) => b.addEventListener('click', async () => {
+    const s = snippetList().find((x) => x.id === b.dataset.snipDel);
+    if (!s) return;
+    const res = await inv('snippet:delete', s.id);
+    if (!res.ok) { toast('A törlés nem sikerült.', 'error'); return; }
+    state.snippets = res.snippets || [];
+    toast(`„${s.title}” törölve.`);
+    openSnippetManager();
+  }));
+}
+
+function openSnippetForm(snippet) {
+  const isEdit = !!snippet;
+  openModal(`${modalHeader(isEdit ? 'Snippet szerkesztése' : 'Új snippet', 'A snippet egy kattintással a beírómezőbe kerül.')}
+    <div class="modal-body">
+      <div class="field"><label for="snipTitle">Cím</label><input id="snipTitle" class="input" type="text" maxlength="80" placeholder="pl. Udvarias elutasítás" value="${esc(snippet?.title || '')}" autocomplete="off"></div>
+      <div class="field" style="margin-top:10px"><label for="snipText">Szöveg</label><textarea id="snipText" class="input" rows="7" placeholder="A beszúrandó szöveg…">${esc(snippet?.text || '')}</textarea></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="snipBack">Vissza</button><button class="btn btn-primary" id="snipSave">${I('check', 14)} Mentés</button></div>`, { medium: true });
+  setTimeout(() => safeFocus($('#snipTitle')), 50);
+  $('#snipBack').addEventListener('click', () => openSnippetManager());
+  $('#snipSave').addEventListener('click', async () => {
+    const title = $('#snipTitle').value.trim();
+    const text = $('#snipText').value;
+    if (!title) { toast('Adj címet a snippetnek.', 'error'); return; }
+    if (!text.trim()) { toast('A snippet szövege nem lehet üres.', 'error'); return; }
+    const res = isEdit ? await inv('snippet:update', { id: snippet.id, patch: { title, text } }) : await inv('snippet:create', { title, text });
+    if (!res.ok) { toast(res.error || 'A mentés nem sikerült.', 'error'); return; }
+    state.snippets = res.snippets || [];
+    toast(isEdit ? 'Snippet mentve.' : 'Snippet létrehozva.');
+    openSnippetManager();
+  });
+}
+
+/* ------------------------- beszélgetés exportálás ----------------------- */
+async function exportCurrentConversation() {
+  if (!state.convId) { toast('Nincs exportálható beszélgetés.', 'error'); return; }
+  const res = await inv('conversation:export', { conversationId: state.convId });
+  if (!res.ok) { toast(res.error || 'Az export nem sikerült.', 'error'); return; }
+  openModal(`${modalHeader('Beszélgetés exportálva', 'Markdown fájlba mentve az adatmappában.')}
+    <div class="modal-body">
+      <div class="export-path">${esc(res.path)}</div>
+      <div class="field-hint" style="margin-top:8px">${res.chars} karakter. Az export a beszélgetés minden üzenetét, az eszközhívásokat és a hibákat is tartalmazza.</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close-modal>Bezárás</button><button class="btn btn-primary" id="exportReveal">${I('folderOpen', 14)} Mappa megnyitása</button></div>`, { medium: true });
+  const rev = $('#exportReveal');
+  if (rev) rev.addEventListener('click', async () => {
+    const r = await inv('app:revealPath', res.path);
+    if (!r.ok) toast(r.error || 'Nem sikerült megnyitni a mappát.', 'error');
+  });
+}
+
+/* ----------------------- összehasonlítás beállítása --------------------- */
+function openCompareModal() {
+  const owner = currentOwner();
+  if (!owner) { toast('Előbb válassz egy ügynököt.', 'error'); return; }
+  if (owner.type !== 'agent') { toast('Az összehasonlítás egyéni ügynöknél érhető el.', 'error'); return; }
+  if (!state.convId || !state.conversation) { toast('Előbb nyiss meg egy beszélgetést.', 'error'); return; }
+  const baseId = owner.agent.id;
+  const current = (state.conversation.compareAgents || []).filter((id) => id && id !== baseId && agentById(id));
+  const others = state.agents.filter((a) => a.id !== baseId);
+  openModal(`${modalHeader('Összehasonlítás', `A kérdésedre egyszerre válaszol ${owner.agent.name} és a kiválasztott ügynökök (legfeljebb 4).`)}
+    <div class="modal-body">
+      <div class="compare-base"><span class="compare-base-label">Alap ügynök</span>${avatarHtml(owner.agent, 'sm')}<strong>${esc(owner.agent.name)}</strong><span class="badge ${owner.agent.kind}">${kindLabel(owner.agent.kind)}</span></div>
+      <div class="field-hint" style="margin:10px 0 6px">Válaszd ki, kivel hasonlítsa össze a válaszait:</div>
+      <div class="compare-list">
+        ${others.length ? others.map((a) => `<label class="compare-row ${current.includes(a.id) ? 'checked' : ''}">
+          <input type="checkbox" data-compare-agent="${esc(a.id)}" ${current.includes(a.id) ? 'checked' : ''}>
+          ${avatarHtml(a, 'sm')}
+          <span class="compare-main"><span class="compare-name">${esc(a.name)} <span class="meta-tag">${kindLabel(a.kind)}</span></span><span class="compare-sub">${esc(a.tagline || '')}</span></span>
+        </label>`).join('') : '<div class="kb-docs-empty">Nincs másik ügynök. Hozz létre egyet az oldalsávon.</div>'}
+      </div>
+      <div class="field-hint" style="margin-top:8px">Legfeljebb 4 ügynök válaszolhat egyszerre. A válaszok egymás után, külön üzenetben érkeznek, a nevükkel jelölve.</div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" id="compareClear">Kikapcsolás</button><button class="btn btn-primary" id="compareSave">${I('check', 14)} Mentés</button></div>`, { medium: true });
+  $$('[data-compare-agent]').forEach((cb) => cb.addEventListener('change', () => {
+    const checked = $$('[data-compare-agent]').filter((x) => x.checked);
+    if (checked.length > 4) { cb.checked = false; toast('Legfeljebb 4 ügynök választható.', 'error'); }
+    $$('.compare-row').forEach((row) => { const box = $('input', row); row.classList.toggle('checked', !!box.checked); });
+  }));
+  const save = async (agentIds) => {
+    const res = await inv('conversation:setCompare', { id: state.convId, agentIds });
+    if (!res.ok) { toast(res.error || 'Nem sikerült menteni.', 'error'); return; }
+    if (state.conversation) state.conversation.compareAgents = res.compareAgents || [];
+    const meta = convMetaById(state.convId); if (meta) meta.compareAgents = res.compareAgents || [];
+    closeModal(true); renderTopbar();
+    toast((res.compareAgents || []).length ? `Összehasonlítás bekapcsolva (${res.compareAgents.length} további ügynök).` : 'Összehasonlítás kikapcsolva.');
+  };
+  $('#compareClear').addEventListener('click', () => save([]));
+  $('#compareSave').addEventListener('click', () => save($$('[data-compare-agent]').filter((x) => x.checked).map((x) => x.dataset.compareAgent)));
+}
+
+/* --------------------------- üzenet szerkesztés ------------------------- */
+function openEditMessageModal(msg) {
+  openModal(`${modalHeader('Üzenet szerkesztése', 'A szerkesztett üzenet új választ indít, a későbbi üzenetek törlődnek ebből a beszélgetésből.')}
+    <div class="modal-body">
+      <div class="field"><textarea id="editMsgText" class="input" rows="6" placeholder="Az üzenet szövege…">${esc(msg.content || '')}</textarea></div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close-modal>Mégse</button><button class="btn btn-primary" id="editMsgSave">${I('refresh', 14)} Mentés és újraküldés</button></div>`, { medium: true });
+  setTimeout(() => safeFocus($('#editMsgText'), { caretEnd: true }), 50);
+  $('#editMsgSave').addEventListener('click', async () => {
+    const text = $('#editMsgText').value.trim();
+    if (!text) { toast('Az üzenet nem lehet üres.', 'error'); return; }
+    if (state.runs.has(state.convId)) { toast('Előbb várd meg a folyamatban lévő választ, vagy állítsd le.', 'error'); return; }
+    const res = await inv('chat:edit', { conversationId: state.convId, messageId: msg.id, text });
+    if (!res.ok) { toast(res.error || 'A szerkesztés nem sikerült.', 'error'); return; }
+    closeModal(true);
+  });
+}
+
+/* ---------------------------- parancspaletta ---------------------------- */
+function paletteItems() {
+  const q = PALETTE.query.trim().toLowerCase();
+  const all = [];
+  const add = (group, icon, title, sub, action, hint = '') => all.push({ group, icon, title, sub, action, hint });
+
+  add('Művelet', 'plus', 'Új beszélgetés', 'Az aktuális ügynökkel', () => newConversationForSelection(), 'Ctrl+N');
+  add('Művelet', 'settings', 'Beállítások', 'Szolgáltató, API kulcsok, megjelenés', () => openSettings('model'), 'Ctrl+,');
+  add('Művelet', 'download', 'Beszélgetés exportálása', 'Markdown fájlba az adatmappába', () => exportCurrentConversation());
+  add('Művelet', 'users', 'Összehasonlítás', 'Több ügynök válaszol ugyanarra', () => openCompareModal());
+  add('Művelet', 'quote', 'Snippetek kezelése', 'Gyorsszövegek szerkesztése', () => openSnippetManager());
+  add('Művelet', 'quote', 'Snippet beszúrása', 'Gyorsszöveg a beírómezőbe', () => openSnippetPicker());
+  add('Művelet', 'globe', 'Fordítás', 'Szöveg fordítása a beállított modellel', () => openTranslateModal(), 'Ctrl+Shift+T');
+  add('Művelet', 'book', 'Tudásbázis', 'Dokumentumok és keresés', () => togglePanel('knowledge'));
+  add('Művelet', 'globe', 'Böngésző', 'Az ügynök böngészője', () => togglePanel('browser'), 'Ctrl+B');
+  add('Művelet', 'note', 'Jegyzetek', 'Jegyzetfüzet', () => togglePanel('notes'), 'Ctrl+J');
+  add('Művelet', 'folder', 'Fájlok', 'Munkaterület fájljai', () => togglePanel('files'), 'Ctrl+Shift+F');
+  add('Művelet', 'tasks', 'Feladatok', 'Csapatfeladatok és megosztott oldalak', () => togglePanel('tasks'));
+  add('Művelet', 'clock', 'Üzemeltetett feladatok', 'Ütemezett futások', () => togglePanel('schedule'));
+  add('Művelet', 'image', 'Képfestő', 'Képgenerálás', () => togglePanel('paint'));
+  add('Művelet', 'book', 'Új tudásbázis', 'Dokumentumtár létrehozása', () => { openPanel('knowledge'); setTimeout(() => { if (typeof openKbNewBaseModal === 'function') openKbNewBaseModal(); }, 120); });
+  add('Művelet', 'brain', 'Memória szerkesztése', 'Az aktuális ügynök memóriája', () => { const o = currentOwner(); if (o?.type === 'agent') openMemoryModal(o.agent); else toast('Csapatnál nincs memória.', 'error'); });
+  add('Művelet', 'edit', 'Beszélgetés átnevezése', '', () => renameCurrentConversation());
+
+  for (const a of state.agents) {
+    add(kindLabel(a.kind), a.kind === 'bit' ? 'sparkles' : 'bot', a.name, a.tagline || (a.kind === 'bit' ? 'Mindenes asszisztens' : 'Önálló munkatárs'), () => selectOwner('agent', a.id), kindLabel(a.kind));
+  }
+  for (const g of state.groups) {
+    const members = (g.members || []).map((id) => agentById(id)?.name).filter(Boolean);
+    add('Csapat', 'users', g.name, members.length ? members.join(', ') : 'Nincs tag', () => selectOwner('group', g.id), 'Csapat');
+  }
+  for (const c of state.conversations) {
+    const owner = c.ownerType === 'group' ? groupById(c.ownerId) : agentById(c.ownerId);
+    add('Beszélgetés', 'note', c.title || 'Új beszélgetés', owner ? owner.name : '', () => openOwnerConversation(c), c.ownerType === 'group' ? 'Csapat' : kindLabel(owner?.kind));
+  }
+  for (const n of (state.notes?.notes || [])) {
+    add('Jegyzet', 'note', n.title || 'Névtelen jegyzet', String(n.body || '').replace(/[#*_`>\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), () => openNoteFromPalette(n), 'Jegyzet');
+  }
+  for (const s of snippetList()) {
+    add('Snippet', 'quote', s.title, String(s.text || '').replace(/\s+/g, ' ').slice(0, 80), () => insertIntoComposer(s.text), 'Beszúrás');
+  }
+  if (!q) return all;
+  const words = q.split(/\s+/).filter(Boolean);
+  return all.filter((it) => {
+    const hay = `${it.title} ${it.sub || ''} ${it.group} ${it.hint || ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+async function openOwnerConversation(c) {
+  if (!ownerExists({ type: c.ownerType, id: c.ownerId })) { toast('A beszélgetés ügynöke már nem létezik.', 'error'); return; }
+  selectOwner(c.ownerType, c.ownerId, { skipEnsure: true });
+  await openConversation(c.id);
+}
+
+function openNoteFromPalette(n) {
+  if (typeof openPanel !== 'function') return;
+  state.notesUI.selectedId = n.id;
+  if (state.notesUI.query) state.notesUI.query = '';
+  openPanel('notes', { noteId: n.id });
+}
+
+function paletteRender() {
+  const list = $('#paletteList'); if (!list) return;
+  const items = PALETTE.items;
+  if (!items.length) {
+    list.innerHTML = `<div class="palette-empty">Nincs találat${PALETTE.query ? ` a(z) „${esc(PALETTE.query)}” keresésre` : ''}.</div>`;
+    return;
+  }
+  let html = ''; let lastGroup = '';
+  items.forEach((it, idx) => {
+    if (it.group !== lastGroup) { lastGroup = it.group; html += `<div class="palette-group">${esc(it.group)}</div>`; }
+    html += `<button type="button" class="palette-item ${idx === PALETTE.index ? 'active' : ''}" data-palette-idx="${idx}">
+      <span class="palette-item-ico">${I(it.icon, 15)}</span>
+      <span class="palette-item-main"><span class="palette-item-title">${esc(it.title)}</span>${it.sub ? `<span class="palette-item-sub">${esc(it.sub)}</span>` : ''}</span>
+      <span class="palette-item-hint">${esc(it.hint || '')}</span>
+    </button>`;
+  });
+  list.innerHTML = html;
+  const cnt = $('#paletteCount'); if (cnt) cnt.textContent = `${items.length} találat`;
+  $$('[data-palette-idx]', list).forEach((b) => b.addEventListener('click', () => paletteRun(Number(b.dataset.paletteIdx))));
+  const act = $('.palette-item.active', list);
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function paletteRefresh() {
+  PALETTE.items = paletteItems();
+  if (PALETTE.index >= PALETTE.items.length) PALETTE.index = 0;
+  if (PALETTE.index < 0) PALETTE.index = Math.max(0, PALETTE.items.length - 1);
+  paletteRender();
+}
+
+function paletteRun(idx) {
+  const it = PALETTE.items[idx];
+  closePalette();
+  if (!it) return;
+  setTimeout(() => { try { const r = it.action(); if (r && r.catch) r.catch((err) => toast(err.message || String(err), 'error')); } catch (err) { toast(err.message || String(err), 'error'); } }, 30);
+}
+
+function openPalette() {
+  if (PALETTE.open) { const i = $('#paletteInput'); if (i) i.focus(); return; }
+  PALETTE.open = true; PALETTE.query = ''; PALETTE.index = 0;
+  const root = document.createElement('div');
+  root.id = 'paletteRoot';
+  root.className = 'palette-backdrop';
+  root.innerHTML = `<div class="palette" role="dialog" aria-modal="true" aria-label="Parancspaletta">
+    <div class="palette-input-row">${I('search', 17)}<input id="paletteInput" type="text" placeholder="Ügynök, beszélgetés, jegyzet, snippet vagy művelet…" autocomplete="off" spellcheck="false"><span class="palette-kbd">Esc</span></div>
+    <div class="palette-list" id="paletteList"></div>
+    <div class="palette-foot"><span><b>↑</b> <b>↓</b> választás</span><span><b>Enter</b> futtatás</span><span><b>Esc</b> bezárás</span><span class="palette-count" id="paletteCount"></span></div>
+  </div>`;
+  document.body.appendChild(root);
+  root.addEventListener('mousedown', (e) => { if (e.target === root) closePalette(); });
+  const input = $('#paletteInput');
+  input.addEventListener('input', () => { PALETTE.query = input.value; PALETTE.index = 0; paletteRefresh(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); PALETTE.index = Math.min(PALETTE.items.length - 1, PALETTE.index + 1); paletteRender(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); PALETTE.index = Math.max(0, PALETTE.index - 1); paletteRender(); }
+    else if (e.key === 'Enter') { e.preventDefault(); paletteRun(PALETTE.index); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
+  });
+  paletteRefresh();
+  setTimeout(() => safeFocus(input), 30);
+}
+
+function closePalette() {
+  if (!PALETTE.open) return;
+  PALETTE.open = false;
+  const root = $('#paletteRoot'); if (root) root.remove();
+}
+
+window.TreePalette = { openPalette, closePalette, openSnippetManager, openSnippetPicker, openCompareModal, openEditMessageModal, exportCurrentConversation, insertIntoComposer };

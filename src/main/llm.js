@@ -1,0 +1,916 @@
+'use strict';
+
+function normalizeBaseUrl(url) {
+  let u = String(url || 'https://api.openai.com/v1').trim();
+  u = u.replace(/\/+$/, '');
+  u = u.replace(/\/chat\/completions$/i, '');
+  return u;
+}
+
+function authHeaders(apiKey) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
+}
+
+function contentToText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map((part) => (typeof part === 'string' ? part : (part && part.text) || '')).join('\n');
+  }
+  return '';
+}
+
+async function listModels(provider, apiKey) {
+  if (provider.type === 'demo') return ['treeai-demo'];
+  if (provider.type === 'anthropic') return listAnthropicModels(provider, apiKey);
+  if (provider.type === 'gemini') return listGeminiModels(provider, apiKey);
+  const base = normalizeBaseUrl(provider.baseUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(`${base}/models`, { headers: authHeaders(apiKey), signal: controller.signal });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}${body ? ': ' + body.slice(0, 300) : ''}`);
+    }
+    const json = await res.json();
+    const ids = (json.data || []).map((m) => m.id).filter(Boolean);
+    ids.sort((a, b) => a.localeCompare(b));
+    return ids;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function testConnection(provider, apiKey) {
+  if (provider.type === 'demo') return { ok: true, message: 'A beépített demó mód készen áll. Valódi válaszokhoz állíts be egy OpenAI-kompatibilis szolgáltatót.' };
+  const models = await listModels(provider, apiKey);
+  return { ok: true, message: `Kapcsolat rendben. ${models.length} modell érhető el.`, models: models.slice(0, 100) };
+}
+
+function normalizeToolCalls(toolCalls) {
+  return (toolCalls || []).map((tc, index) => ({
+    id: tc.id || `call_${index}_${Date.now()}`,
+    type: 'function',
+    function: {
+      name: tc.function ? tc.function.name : tc.name,
+      arguments: typeof (tc.function ? tc.function.arguments : tc.arguments) === 'string'
+        ? (tc.function ? tc.function.arguments : tc.arguments)
+        : JSON.stringify((tc.function ? tc.function.arguments : tc.arguments) || {})
+    }
+  }));
+}
+
+/* ------------------------- natív Anthropic (Claude) --------------------- */
+const ANTHROPIC_DEFAULT = 'https://api.anthropic.com/v1';
+const GEMINI_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta';
+
+function anthropicBase(provider) {
+  let base = String(provider.baseUrl || '').trim() || ANTHROPIC_DEFAULT;
+  if (!/anthropic/i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(base)) base = ANTHROPIC_DEFAULT;
+  return base.replace(/\/+$/, '').replace(/\/messages$/i, '');
+}
+function geminiBase(provider) {
+  let base = String(provider.baseUrl || '').trim() || GEMINI_DEFAULT;
+  if (!/googleapis\.com/i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(base)) base = GEMINI_DEFAULT;
+  return base.replace(/\/+$/, '');
+}
+
+async function listAnthropicModels(provider, apiKey) {
+  const base = anthropicBase(provider);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(`${base}/models?limit=100`, {
+      headers: { 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' }, signal: controller.signal
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`HTTP ${res.status}${json && json.error ? ': ' + (json.error.message || '') : ''}`);
+    return ((json && json.data) || []).map((m) => m.id).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  } finally { clearTimeout(timer); }
+}
+
+async function listGeminiModels(provider, apiKey) {
+  const base = geminiBase(provider);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(`${base}/models?pageSize=200`, { headers: { 'x-goog-api-key': apiKey || '' }, signal: controller.signal });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`HTTP ${res.status}${json && json.error ? ': ' + (json.error.message || '') : ''}`);
+    return ((json && json.models) || [])
+      .filter((m) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, '')).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  } finally { clearTimeout(timer); }
+}
+
+function toAnthropicContent(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  const parts = [];
+  for (const part of content) {
+    if (typeof part === 'string') parts.push({ type: 'text', text: part });
+    else if (part && part.type === 'text') parts.push({ type: 'text', text: String(part.text || '') });
+    else if (part && part.type === 'image_url' && part.image_url && part.image_url.url) {
+      const m = /^data:([^;]+);base64,(.*)$/.exec(part.image_url.url);
+      if (m) parts.push({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } });
+    }
+  }
+  return parts;
+}
+
+function buildAnthropicBody({ provider, messages, tools, temperature }) {
+  const systemParts = [];
+  const out = [];
+  const pushBlocks = (role, blocks) => {
+    if (!blocks || !blocks.length) return;
+    const last = out[out.length - 1];
+    if (last && last.role === role && Array.isArray(last.content)) last.content.push(...blocks);
+    else out.push({ role, content: blocks });
+  };
+  for (const m of messages || []) {
+    if (m.role === 'system') { const t = contentToText(m.content); if (t) systemParts.push(t); continue; }
+    if (m.role === 'user') {
+      const c = toAnthropicContent(m.content);
+      pushBlocks('user', typeof c === 'string' ? [{ type: 'text', text: c }] : c);
+    } else if (m.role === 'assistant') {
+      const blocks = [];
+      const t = contentToText(m.content);
+      if (t) blocks.push({ type: 'text', text: t });
+      for (const tc of (m.tool_calls || [])) {
+        let input = {};
+        try { input = JSON.parse(tc.function.arguments || '{}'); } catch (_) { input = {}; }
+        blocks.push({ type: 'tool_use', id: tc.id, name: tc.function.name, input: input && typeof input === 'object' ? input : {} });
+      }
+      if (blocks.length) pushBlocks('assistant', blocks);
+    } else if (m.role === 'tool') {
+      pushBlocks('user', [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: String(m.content || '').slice(0, 30000) }]);
+    }
+  }
+  const body = {
+    model: provider.model || 'claude-sonnet-4-5',
+    max_tokens: Number(provider.maxTokens) > 0 ? Number(provider.maxTokens) : 8192,
+    messages: out,
+    stream: true
+  };
+  if (systemParts.length) body.system = systemParts.join('\n\n');
+  if (temperature !== undefined && temperature !== null) body.temperature = Math.min(1, Math.max(0, Number(temperature)));
+  if (tools && tools.length) {
+    body.tools = tools.map((t) => ({
+      name: t.function.name,
+      description: t.function.description || '',
+      input_schema: t.function.parameters || { type: 'object', properties: {} }
+    }));
+    body.tool_choice = { type: 'auto' };
+  }
+  return body;
+}
+
+async function streamAnthropic({ provider, apiKey, messages, tools, temperature, signal, onDelta }) {
+  const base = anthropicBase(provider);
+  const body = buildAnthropicBody({ provider, messages, tools, temperature });
+  let res;
+  try {
+    res = await fetch(`${base}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey || '', 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(body), signal
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw new Error(`Nem sikerült elérni az Anthropic szolgáltatást (${base}). ${err.message || err}`);
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    let detail = text.slice(0, 500);
+    try { const j = JSON.parse(text); detail = (j.error && j.error.message) || j.message || detail; } catch (_) { /* nyers */ }
+    throw new Error(`Az Anthropic hibát adott (HTTP ${res.status}): ${detail || 'ismeretlen hiba'}`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let content = '';
+  const toolMap = new Map();
+  let finishReason = 'stop';
+
+  const handleLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const data = trimmed.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let json;
+    try { json = JSON.parse(data); } catch (_) { return; }
+    if (json.type === 'error') throw new Error((json.error && json.error.message) || 'Az Anthropic hibát jelzett a válasz közben.');
+    if (json.type === 'content_block_start' && json.content_block && json.content_block.type === 'tool_use') {
+      toolMap.set(json.index ?? 0, { id: json.content_block.id || `toolu_${Date.now()}_${json.index}`, name: json.content_block.name || '', args: '' });
+    } else if (json.type === 'content_block_delta' && json.delta) {
+      if (json.delta.type === 'text_delta' && json.delta.text) {
+        content += json.delta.text;
+        if (onDelta) onDelta(json.delta.text);
+      } else if (json.delta.type === 'input_json_delta' && json.delta.partial_json) {
+        const acc = toolMap.get(json.index ?? 0);
+        if (acc) acc.args += json.delta.partial_json;
+      }
+    } else if (json.type === 'message_delta' && json.delta && json.delta.stop_reason) {
+      finishReason = json.delta.stop_reason === 'tool_use' ? 'tool_calls' : 'stop';
+    }
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        handleLine(line);
+      }
+    }
+    if (buffer.trim()) handleLine(buffer);
+  } finally { try { reader.releaseLock(); } catch (_) { /* ignore */ } }
+
+  const toolCalls = [...toolMap.entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => ({
+    id: t.id, type: 'function', function: { name: t.name, arguments: t.args || '{}' }
+  })).filter((t) => t.function.name);
+  return { content, toolCalls, finishReason };
+}
+
+/* ------------------------------ natív Gemini ----------------------------- */
+function cleanGeminiSchema(schema) {
+  if (!schema || typeof schema !== 'object') return undefined;
+  if (Array.isArray(schema)) return schema.map(cleanGeminiSchema);
+  const out = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (['additionalProperties', '$schema', 'default', 'title'].includes(k)) continue;
+    if (k === 'properties' && v && typeof v === 'object') {
+      const props = {};
+      for (const [pk, pv] of Object.entries(v)) props[pk] = cleanGeminiSchema(pv) || { type: 'string' };
+      out[k] = props;
+    } else if (k === 'items' && v && typeof v === 'object') {
+      out[k] = cleanGeminiSchema(v);
+    } else out[k] = v;
+  }
+  return out;
+}
+
+function buildGeminiBody({ messages, tools, temperature }) {
+  const systemParts = [];
+  const contents = [];
+  const toolNames = new Map();
+  const pushParts = (role, parts) => {
+    if (!parts.length) return;
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts.push(...parts);
+    else contents.push({ role, parts });
+  };
+  for (const m of messages || []) {
+    if (m.role === 'system') { const t = contentToText(m.content); if (t) systemParts.push(t); continue; }
+    if (m.role === 'user') {
+      const parts = [];
+      if (Array.isArray(m.content)) {
+        for (const part of m.content) {
+          if (part && part.type === 'text') parts.push({ text: String(part.text || '') });
+          else if (part && part.type === 'image_url' && part.image_url) {
+            const mm = /^data:([^;]+);base64,(.*)$/.exec(part.image_url.url || '');
+            if (mm) parts.push({ inlineData: { mimeType: mm[1], data: mm[2] } });
+          }
+        }
+      } else parts.push({ text: contentToText(m.content) });
+      pushParts('user', parts);
+    } else if (m.role === 'assistant') {
+      const parts = [];
+      const t = contentToText(m.content);
+      if (t) parts.push({ text: t });
+      for (const tc of (m.tool_calls || [])) {
+        let args = {};
+        try { args = JSON.parse(tc.function.arguments || '{}'); } catch (_) { args = {}; }
+        toolNames.set(tc.id, tc.function.name);
+        parts.push({ functionCall: { name: tc.function.name, args: args && typeof args === 'object' ? args : {} } });
+      }
+      pushParts('model', parts);
+    } else if (m.role === 'tool') {
+      const name = toolNames.get(m.tool_call_id) || 'tool';
+      pushParts('user', [{ functionResponse: { name, response: { content: String(m.content || '').slice(0, 30000) } } }]);
+    }
+  }
+  const body = { contents };
+  if (systemParts.length) body.systemInstruction = { parts: [{ text: systemParts.join('\n\n') }] };
+  if (tools && tools.length) {
+    body.tools = [{ functionDeclarations: tools.map((t) => {
+      const decl = { name: t.function.name, description: t.function.description || '' };
+      const params = cleanGeminiSchema(t.function.parameters);
+      if (params) decl.parameters = params;
+      return decl;
+    }) }];
+  }
+  if (temperature !== undefined && temperature !== null) body.generationConfig = { temperature: Number(temperature) };
+  return body;
+}
+
+async function streamGemini({ provider, apiKey, messages, tools, temperature, signal, onDelta }) {
+  const base = geminiBase(provider);
+  const model = String(provider.model || 'gemini-2.5-flash').replace(/^models\//, '');
+  const body = buildGeminiBody({ messages, tools, temperature });
+  let res;
+  try {
+    res = await fetch(`${base}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey || '' },
+      body: JSON.stringify(body), signal
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw new Error(`Nem sikerült elérni a Google Gemini szolgáltatást (${base}). ${err.message || err}`);
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    let detail = text.slice(0, 500);
+    try { const j = JSON.parse(text); detail = (j.error && j.error.message) || detail; } catch (_) { /* nyers */ }
+    throw new Error(`A Gemini hibát adott (HTTP ${res.status}): ${detail || 'ismeretlen hiba'}`);
+  }
+  let content = '';
+  const toolCalls = [];
+  let finishReason = 'stop';
+  let counter = 0;
+  const handleChunk = (json) => {
+    if (!json) return;
+    if (json.error) throw new Error(json.error.message || 'A Gemini hibát jelzett.');
+    for (const cand of (json.candidates || [])) {
+      if (cand.finishReason && cand.finishReason !== 'STOP') finishReason = /MAX_TOKENS/.test(cand.finishReason) ? 'length' : finishReason;
+      for (const part of ((cand.content && cand.content.parts) || [])) {
+        if (typeof part.text === 'string' && part.text) {
+          content += part.text;
+          if (onDelta) onDelta(part.text);
+        }
+        if (part.functionCall && part.functionCall.name) {
+          counter += 1;
+          toolCalls.push({
+            id: `call_gem_${Date.now()}_${counter}`, type: 'function',
+            function: { name: part.functionCall.name, arguments: JSON.stringify(part.functionCall.args || {}) }
+          });
+        }
+      }
+    }
+  };
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !res.body) {
+    const json = await res.json().catch(() => null);
+    handleChunk(json);
+  } else {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const handleLine = (line) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) return;
+      const data = trimmed.slice(5).trim();
+      if (!data || data === '[DONE]') return;
+      let json; try { json = JSON.parse(data); } catch (_) { return; }
+      handleChunk(json);
+    };
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, nl);
+          buffer = buffer.slice(nl + 1);
+          handleLine(line);
+        }
+      }
+      if (buffer.trim()) handleLine(buffer);
+    } finally { try { reader.releaseLock(); } catch (_) { /* ignore */ } }
+  }
+  if (toolCalls.length) finishReason = 'tool_calls';
+  return { content, toolCalls, finishReason };
+}
+
+async function streamChat({ provider, apiKey, messages, tools, temperature, signal, onDelta }) {
+  if (provider.type === 'demo') {
+    return streamDemo({ messages, tools, signal, onDelta, temperature });
+  }
+  if (provider.type === 'anthropic') return streamAnthropic({ provider, apiKey, messages, tools, temperature, signal, onDelta });
+  if (provider.type === 'gemini') return streamGemini({ provider, apiKey, messages, tools, temperature, signal, onDelta });
+  const base = normalizeBaseUrl(provider.baseUrl);
+  const model = provider.model || 'gpt-4.1-mini';
+  const body = {
+    model,
+    messages,
+    temperature: temperature === undefined || temperature === null ? 0.7 : temperature,
+    stream: true
+  };
+  if (tools && tools.length) {
+    body.tools = tools;
+    body.tool_choice = 'auto';
+  }
+
+  let res;
+  try {
+    res = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: authHeaders(apiKey),
+      body: JSON.stringify(body),
+      signal
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw err;
+    throw new Error(`Nem sikerült elérni a modellszolgáltatót (${base}). ${err.message || err}`);
+  }
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    let detail = text.slice(0, 500);
+    try {
+      const parsed = JSON.parse(text);
+      detail = parsed.error?.message || parsed.message || detail;
+    } catch (_) { /* marad a nyers szöveg */ }
+    throw new Error(`A szolgáltató hibát adott (HTTP ${res.status}): ${detail || 'ismeretlen hiba'}`);
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !res.body) {
+    // Egyes szolgáltatók nem streaminggel válaszolnak.
+    const json = await res.json();
+    const choice = json.choices?.[0];
+    const msg = choice?.message || {};
+    const content = contentToText(msg.content);
+    if (content && onDelta) onDelta(content);
+    return {
+      content,
+      toolCalls: normalizeToolCalls(msg.tool_calls || []),
+      finishReason: choice?.finish_reason || 'stop'
+    };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let content = '';
+  const toolMap = new Map();
+  let finishReason = null;
+
+  const handleLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith(':')) return;
+    if (!trimmed.startsWith('data:')) return;
+    const data = trimmed.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let json;
+    try { json = JSON.parse(data); } catch (_) { return; }
+    if (json.error) throw new Error(json.error.message || 'A szolgáltató hibát jelzett a válasz közben.');
+    const choice = json.choices?.[0];
+    if (!choice) return;
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+    const delta = choice.delta || choice.message || {};
+    const piece = contentToText(delta.content);
+    if (piece) {
+      content += piece;
+      if (onDelta) onDelta(piece);
+    }
+    if (Array.isArray(delta.tool_calls)) {
+      for (const tc of delta.tool_calls) {
+        const index = tc.index ?? 0;
+        if (!toolMap.has(index)) toolMap.set(index, { id: tc.id || '', type: 'function', function: { name: '', arguments: '' } });
+        const acc = toolMap.get(index);
+        if (tc.id) acc.id = tc.id;
+        if (tc.function?.name) acc.function.name += tc.function.name;
+        if (tc.function?.arguments) acc.function.arguments += tc.function.arguments;
+      }
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        handleLine(line);
+      }
+    }
+    if (buffer.trim()) handleLine(buffer);
+  } finally {
+    try { reader.releaseLock(); } catch (_) { /* ignore */ }
+  }
+
+  const toolCalls = [...toolMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([, tc]) => ({
+      id: tc.id || `call_${Math.random().toString(36).slice(2, 10)}`,
+      type: 'function',
+      function: { name: tc.function.name, arguments: tc.function.arguments || '{}' }
+    }))
+    .filter((tc) => tc.function.name);
+
+  return { content, toolCalls, finishReason: finishReason || 'stop' };
+}
+
+/* ------------------------------ beépített demó ------------------------- */
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => { clearTimeout(timer); reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function streamDemo({ messages, tools, signal, onDelta }) {
+  const toolNames = new Set((tools || []).map((t) => t.function?.name));
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { lastUserIdx = i; break; }
+  }
+  const userText = contentToText(messages[lastUserIdx]?.content || '').trim();
+  const after = messages.slice(lastUserIdx + 1);
+  const toolResults = after.filter((m) => m.role === 'tool');
+  const lastAssistantTool = [...after].reverse().find((m) => m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length);
+  // Hány send_message ment már el ebben a körben (a köztes üzenetek darabszáma).
+  const sentBefore = after.filter((m) => m.role === 'tool' && m.name === 'send_message').length;
+
+  let response;
+  if (toolResults.length && lastAssistantTool) {
+    const names = lastAssistantTool.tool_calls.map((tc) => tc.function.name);
+    const results = toolResults.map((m) => String(m.content || ''));
+    // A sentBefore már tartalmazza az éppen lefutott send_message-t is (a tool üzenet a history-ban van),
+    // ezért a mostani hívások számát nem adjuk hozzá újra.
+    response = demoAfterTools(names, results, userText, { sent: sentBefore });
+  } else {
+    const decision = demoDecide(userText, toolNames, messages);
+    response = decision;
+  }
+
+  const text = response.content || '';
+  const chunks = text.match(/[\s\S]{1,18}/g) || [];
+  for (const chunk of chunks) {
+    if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    if (onDelta) onDelta(chunk);
+    await sleep(12, signal);
+  }
+  return { content: text, toolCalls: response.toolCalls || [], finishReason: response.toolCalls?.length ? 'tool_calls' : 'stop' };
+}
+
+/* Több üzenet egymás után (mint egy emberi munkatárs): a demó a send_message eszközzel küldi őket. */
+const MULTI_RE = /(több üzenet|több üzenetet|több üzenetben|több részletben|több rövid|több körben|több külön|mint egy munkatárs|munkatársként|több buborék)/i;
+const DEMO_MULTI_LINES = [
+  'Szia! 👋 Ránéztem a kérésedre, és ahogy egy munkatárs tenné, több rövid üzenetben írok.',
+  'Először is: minden lépésnél látod a chatben, éppen mit teszek. Ha egy művelet-kártyára kattintasz, megnyílik a megfelelő nézet – böngészésnél élő kép mutatja, mit csinálok, parancsnál ott a parancs és a kimenete.',
+  'Ha fájlt készítek, az a chatben is megjelenik kártyaként (Megnyitás, Mentés a gépre), nem csak az oldalpanelen. Szólj, ha valamit másképp szeretnél!'
+];
+const DEMO_FOOTER = '_A demó mód API kulcs nélkül fut. Valódi modellért nyisd meg a Beállításokat, és válassz szolgáltatót._';
+
+function demoAfterTools(names, results, userText, { sent = 0 } = {}) {
+  // Több üzenetes demó: az első két köztes üzenet után a harmadik a végleges válasz.
+  if (MULTI_RE.test(String(userText || ''))) {
+    if (sent < 2) {
+      const text = DEMO_MULTI_LINES[Math.min(sent, DEMO_MULTI_LINES.length - 1)];
+      return { content: '', toolCalls: [{ id: `demo_${Date.now()}`, type: 'function', function: { name: 'send_message', arguments: JSON.stringify({ text }) } }] };
+    }
+    return { content: `${DEMO_MULTI_LINES[2]}\n\n${DEMO_FOOTER}`, toolCalls: [] };
+  }
+  const parts = [];
+  names.forEach((name, i) => {
+    const result = results[i] || '';
+    if (name === 'send_message') {
+      // maga az üzenet már megjelent a chatben, nincs külön összefoglaló
+    } else if (name === 'get_location') {
+      if (/^Hiba:|nem engedélyezte|nincs engedélyezve/i.test(result)) parts.push(result);
+      else parts.push(`${result}\n\n_A helyzeted a válasz alatt látható kártyán is szerepel._`);
+    } else if (name === 'weather_forecast') {
+      if (/^Hiba:|nem engedélyezte|nincs engedélyezve/i.test(result)) parts.push(result);
+      else parts.push(`${result}\n\n_A részletes időjárás-kártya (mostani idő, következő órák, napi előrejelzés) a válasz alatt látható._`);
+    } else if (name === 'route_plan') {
+      if (/^Hiba:|nem engedélyezte|nincs engedélyezve/i.test(result)) parts.push(result);
+      else parts.push(`${result}\n\n_Az útvonal-kártya a válasz alatt látható; a Google Maps linkre kattintva megnyílik az útvonal._`);
+    } else if (name === 'fx_rates') {
+      if (/^Hiba:/i.test(result)) parts.push(result);
+      else parts.push(`${result}\n\n_Az árfolyam alakulása diagramon a válasz alatt látható._`);
+    } else if (name === 'make_chart') {
+      parts.push(/^Hiba:/i.test(result) ? result : 'Elkészült a diagram – a válasz alatt látható.');
+    } else if (name === 'write_file') {
+      let rel = 'a fájl';
+      try { rel = JSON.parse(result).path || rel; } catch (_) { /* ignore */ }
+      parts.push(`Elkészült a fájl: **${rel}**. A Fájlok panelen megnyithatod és átnézheted.`);
+    } else if (name === 'note_create') {
+      let title = 'az új jegyzet';
+      try { title = JSON.parse(result).title || title; } catch (_) { /* ignore */ }
+      parts.push(`Létrehoztam a jegyzetet: **${title}**. A Jegyzetek fülön szerkeszthető.`);
+    } else if (name === 'memory_add') {
+      parts.push('Elmentettem a memóriámba. A fejlécben a Memória gombbal bármikor szerkesztheted.');
+    } else if (name === 'search_files') {
+      parts.push(`Megnéztem a fájlokat. Az eredményt az eszközhívás részletei alatt találod.\n\n\`\`\`\n${result.slice(0, 700)}\n\`\`\``);
+    } else if (name === 'web_search') {
+      const lines = result.split('\n').slice(0, 9).join('\n');
+      parts.push(`Megnéztem a webet. A találatok:\n\n\`\`\`\n${lines.slice(0, 900)}\n\`\`\``);
+    } else if (name === 'kb_search') {
+      parts.push(`Megnéztem a tudásbázist. A találatok:\n\n\`\`\`\n${result.slice(0, 900)}\n\`\`\``);
+    } else if (name === 'fk_write') {
+      const m = /^Elmentve a Fájltudásba: ([^\n(]+?)\s*\(/.exec(result);
+      parts.push(`Elmentettem a közös Fájltudásba: **${m ? m[1] : 'a fájl'}**. A jobb oldali Fájltudás panelen látod, és minden TreeBit és TreeByte chat eléri.`);
+    } else if (name === 'fk_list') {
+      parts.push(`A Fájltudás tartalma:\n\n\`\`\`\n${result.slice(0, 900)}\n\`\`\``);
+    } else if (name === 'fk_read') {
+      parts.push(`Elolvastam a fájlt a Fájltudásból. A tartalom eleje:\n\n\`\`\`\n${result.slice(0, 900)}\n\`\`\``);
+    } else if (name === 'editor_edit') {
+      if (result.startsWith('Hiba')) parts.push(result);
+      else parts.push('Célzottan szerkesztettem a szerkesztő dokumentumát: csak a kért részt cseréltem ki, a többi sor érintetlen maradt. A „+ File” panelen látod a változást; a Változások nézet mutatja, mi tér el a mentett állapottól. Mentés: Ctrl+S (vagy „Mentés”), visszavonás: Ctrl+Z.');
+    } else if (name === 'editor_write') {
+      if (result.startsWith('Hiba')) parts.push(result);
+      else if (result.startsWith('Új dokumentum')) parts.push(`Létrehoztam egy új dokumentumot a szerkesztőben. ${result}`);
+      else parts.push('Lecseréltem a szerkesztő dokumentumának teljes tartalmát (a kérésedre). A panelen látod; Ctrl+Z visszavonja.');
+    } else if (name === 'editor_list' || name === 'editor_read') {
+      parts.push(`A szerkesztő tartalma:\n\n\`\`\`\n${result.slice(0, 900)}\n\`\`\``);
+    } else if (name === 'editor_save') {
+      if (result.startsWith('Hiba')) parts.push(result);
+      else parts.push(`Elmentettem a szerkesztő dokumentumát a lemezre. ${result}`);
+    } else if (name === 'web_fetch') {
+      const m = /^Oldal: ([^\n]*)\nURL: ([^\n]*)\n\n([\s\S]*)$/.exec(result);
+      if (m) parts.push(`Elolvastam az oldalt: **${m[1] || m[2]}** (${m[2]}). A szöveg eleje:\n\n> ${m[3].replace(/\s+/g, ' ').slice(0, 520)}`);
+      else parts.push(`Az oldal olvasásának eredménye: ${result.slice(0, 400)}`);
+    } else if (name === 'browser') {
+      let parsed = null;
+      try { parsed = JSON.parse(result); } catch (_) { /* ignore */ }
+      if (parsed && parsed.title) parts.push(`Megnyitottam a böngészőben: **${parsed.title}**. Az oldal szövegének eleje:\n\n> ${String(parsed.text || '').replace(/\s+/g, ' ').slice(0, 420)}`);
+      else parts.push(`A böngészőművelet eredménye: ${result.slice(0, 400)}`);
+    } else if (name === 'run_shell') {
+      parts.push(`A parancs lefutott. Kimenet:\n\n\`\`\`\n${result.slice(0, 700)}\n\`\`\``);
+    } else if (name === 'request_secret') {
+      parts.push('A biztonságos kitöltőablak bezárult. Az értéket nem látom, csak azt, hogy sikerült-e elmenteni vagy kitölteni.');
+    } else {
+      parts.push(`Az eszköz (${name}) eredménye: ${result.slice(0, 500)}`);
+    }
+  });
+  return {
+    content: parts.length ? `${parts.join('\n\n')}\n\n${DEMO_FOOTER}` : DEMO_FOOTER,
+    toolCalls: []
+  };
+}
+
+/* ---- demó: helynév és pénznem felismerése a magyar kérdésből ---- */
+const PLACE_STOP = new Set(('milyen hogyan hogy mennyi mennyire mi mit hol hova honnan van lesz ma most holnap hétvégén hétvégére időjárás időjárást időjárásra idő az a egy kérem kérlek mondd meg nálam itt helyzetem helyem pontos alapján szerint hőmérséklet esni fog eső havazás szél fok várható előrejelzés nap napi heti hét hétvégi útvonal útvonaltervezés útvonaltervezést google maps térkép autóval kocsival gyalog busszal vonattal kerékpárral biciklivel szeretnék szeretném eljutni jutok érek alatt kérdezni jelenleg kint kinn treeai szia helló légyszi kérném megtudnám érdekelne miért mikor meddig mennyit hány fokos hideg meleg jó szép rossz esik vajon azért mert és de is nem igen merre menjek menjünk megyek megy kell kéne lehet tudnád tudnál megmondanád megmondaná úti cél célállomás innen onnan otthonról otthon helyemről helyzetemből házunktól irodából segíts segítenél mutasd add adj írj készíts csinálj nézd nézz keresd keress kérdés válasz reggel este délután éjjel hajnalban mostanában éppen épp térkép útvonalat').split(/\s+/));
+const PLACE_SUFFIX = [['ról', 'from'], ['ről', 'from'], ['ból', 'from'], ['ből', 'from'], ['tól', 'from'], ['től', 'from'], ['ban', 'in'], ['ben', 'in'], ['nál', 'in'], ['nél', 'in'], ['ba', 'to'], ['be', 'to'], ['ra', 'to'], ['re', 'to']];
+
+/** Nagybetűs szavak a szövegből, a magyar toldalékok levágásával (Bécsbe → Bécs, Budapestről → Budapest). */
+function placeCandidates(text) {
+  const words = String(text || '').match(/[A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]+/g) || [];
+  const out = [];
+  for (const w of words) {
+    const low = w.toLowerCase();
+    if (PLACE_STOP.has(low)) continue;
+    let name = w; let suffix = 'none';
+    for (const [end, kind] of PLACE_SUFFIX) {
+      if (low.length > end.length + 2 && low.endsWith(end)) { name = w.slice(0, -end.length); suffix = kind; break; }
+    }
+    if (suffix === 'none' && low.length >= 7) {
+      for (const end of ['on', 'en', 'ön']) if (low.endsWith(end)) { name = w.slice(0, -end.length); suffix = 'in'; break; }
+    }
+    const nl = name.toLowerCase();
+    if (PLACE_STOP.has(nl) || nl.length < 2) continue;
+    out.push({ raw: w, name, suffix });
+  }
+  return out;
+}
+
+const CUR_WORDS = [
+  ['AUD', /(ausztrál dollár|aud\b)/], ['CAD', /(kanadai dollár|cad\b)/],
+  ['EUR', /(euró|euro\b|eur\b)/], ['USD', /(dollár|dollar\b|usd\b)/], ['HUF', /(forint|huf\b)/], ['GBP', /(font\b|gbp\b)/],
+  ['CHF', /(frank\b|chf\b)/], ['JPY', /(jen\b|jpy\b)/], ['PLN', /(złoty|zloty|pln\b)/], ['CZK', /(cseh korona|czk\b)/],
+  ['RON', /(román lej|lej\b|ron\b)/], ['SEK', /(svéd korona|sek\b)/], ['NOK', /(norvég korona|nok\b)/], ['DKK', /(dán korona|dkk\b)/],
+  ['CNY', /(jüan|yuan\b|cny\b)/], ['TRY', /(török líra|try\b)/], ['INR', /(rúpia|inr\b)/]
+];
+/** Mely pénznemeket említi a szöveg (kód szerint, említési sorrendben). */
+function currenciesIn(text) {
+  let t = String(text || '').toLowerCase();
+  const out = [];
+  for (const [code, re] of CUR_WORDS) {
+    if (re.test(t)) { out.push(code); t = t.replace(new RegExp(re.source, 'g'), ' '); }
+  }
+  return out;
+}
+
+const MONTH_WORDS = [['január', 'jan'], ['február', 'feb'], ['március', 'már'], ['április', 'ápr'], ['május', 'máj'], ['június', 'jún'], ['július', 'júl'], ['augusztus', 'aug'], ['szeptember', 'szept'], ['október', 'okt'], ['november', 'nov'], ['december', 'dec']];
+
+function demoDecide(text, toolNames, messages) {
+  const t = (text || '').toLowerCase();
+  const has = (name) => toolNames.has(name);
+  const hasPrevAssistant = messages.some((m) => m.role === 'assistant');
+  const toolCall = (name, args) => [{
+    id: `demo_${Date.now()}`,
+    type: 'function',
+    function: { name, arguments: JSON.stringify(args) }
+  }];
+
+  // Több üzenet egymás után (send_message): úgy, ahogy egy emberi munkatárs írna a chatben.
+  if (MULTI_RE.test(text) && has('send_message')) {
+    return { content: '', toolCalls: toolCall('send_message', { text: DEMO_MULTI_LINES[0] }) };
+  }
+
+  // Időjárás: a pontos helyzethez kötött kérdés (place nélkül → a rendszer a helyzetet használja, engedélykéréssel),
+  // vagy egy megnevezett város („Milyen az idő Bécsben?” → place: "Bécs").
+  if (has('weather_forecast') && /(időjárás|időjárást|időjárásra|időjárásról|időjárást|milyen (?:az |lesz az |lesz )?idő\b|milyen idő|eső|havazás|hőmérséklet|(?:hány|mennyi) fok|fokos|\d+\s*(?:°|fok)|szél\b|vihar|zivatar|felhő|napos|esni fog|esik az eső|mikor esik)/.test(t)) {
+    const days = /(hét|heti|hétvég|5 nap|öt nap|napi)/.test(t) ? 5 : 3;
+    const cand = placeCandidates(text).filter((c) => c.suffix !== 'from')[0];
+    if (cand) return { content: `Megnézem az időjárást: ${cand.name}.`, toolCalls: toolCall('weather_forecast', { place: cand.name, days }) };
+    return { content: 'Megnézem az időjárást a pontos helyzeted alapján.', toolCalls: toolCall('weather_forecast', { days }) };
+  }
+
+  // Útvonaltervezés: „Hogyan jutok el Bécsbe?”, „Útvonal innen Bécsbe autóval”, „Budapestről Bécsbe mennyi idő alatt érek?”
+  if (has('route_plan') && /(útvonal|útvonaltervez|hogyan jutok|hogy jutok|hogyan jussak|hogy jussak|merre menjek|merre induljak|google maps|google térkép|mennyi idő alatt érek|mennyi idő az út|távolság|eljutok|eljutni)/.test(t)) {
+    const mode = /(gyalog|séta|sétálva|gyalogszerrel)/.test(t) ? 'walking' : /(kerékpár|bicikli|biciklivel|bringával)/.test(t) ? 'cycling' : /(busszal|vonattal|tömegközleked|metróval|villamossal|hévvel)/.test(t) ? 'transit' : 'driving';
+    const cands = placeCandidates(text);
+    const fromC = cands.find((c) => c.suffix === 'from');
+    const toC = cands.find((c) => c.suffix === 'to') || cands.find((c) => c !== fromC && c.suffix !== 'from');
+    if (toC) {
+      const args = { to: toC.name, mode };
+      if (fromC) args.from = fromC.name;
+      return {
+        content: fromC ? `Megtervezem az útvonalat: ${fromC.name} → ${toC.name}.` : `Megtervezem az útvonalat innen: ${toC.name}.`,
+        toolCalls: toolCall('route_plan', args)
+      };
+    }
+  }
+
+  // Pontos helyzet lekérése.
+  if (has('get_location') && /(hol vagyok|pontos helyzet|helyzetem|helyem\b|helyadat|gps|melyik városban|melyik országban|hol tartózkodom|aktuális hely|a helyzetemet|hol található vagyok)/.test(t)) {
+    return { content: 'Megnézem a pontos helyzetedet.', toolCalls: toolCall('get_location', {}) };
+  }
+
+  // Diagram készítése számokból: „Készíts diagramot: 10, 20, 35, 28” (ha nincs benne legalább két szám, továbbengedjük az árfolyam-ág felé).
+  if (has('make_chart') && /(diagram|grafikon|chart|ábra|oszlopdiagram|kördagram|kördiagram|vonaldiagram)/.test(t)) {
+    const nums = (String(text).replace(/(\d),(\d)/g, '$1.$2').match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => Number.isFinite(n));
+    if (nums.length >= 2) {
+      const type = /(oszlop|bar\b|bar-)/.test(t) ? 'bar' : /(kör|pie|torta)/.test(t) ? 'pie' : 'line';
+      const months = [];
+      for (const [word, short] of MONTH_WORDS) if (new RegExp(`\\b${word}`).test(t)) months.push(short);
+      const labels = months.length === nums.length ? months : nums.map((_, i) => String(i + 1));
+      const topic = /(bevétel\w*|kiadás\w*|költség\w*|eladás\w*|forgalom\w*|látogató\w*|hőmérséklet\w*|súly\w*|pontszám\w*|eredmény\w*)/.exec(t);
+      const title = topic ? topic[1][0].toUpperCase() + topic[1].slice(1) : 'Diagram';
+      const unit = /(%|százalék)/.test(t) ? '%' : /(forint|ft\b)/.test(t) ? 'Ft' : /\bdb\b/.test(t) ? 'db' : '';
+      return {
+        content: 'Elkészítem a diagramot.',
+        toolCalls: toolCall('make_chart', { title, type, labels, series: [{ name: topic ? title : 'Érték', values: nums.slice(0, labels.length) }], unit })
+      };
+    }
+  }
+
+  // Árfolyamok: ECB napi árfolyamok + idősor-diagram + táblázat.
+  if (has('fx_rates') && /(árfolyam|árfolyamok|árfolyamot|árfolyama|árfolyamát|átvált|valuta|deviza|euró|forint|dollár|frank\b|jen\b|font\b|korona\b|złoty|lej\b|\b(?:huf|usd|gbp|chf|jpy|eur|pln|czk|ron|sek|nok|dkk|aud|cad|cny|try|inr)\b)/.test(t)) {
+    const mentioned = currenciesIn(text);
+    let base = 'EUR';
+    if (mentioned.includes('EUR')) base = 'EUR';
+    else if (mentioned.includes('USD')) base = 'USD';
+    else if (mentioned.includes('GBP')) base = 'GBP';
+    else if (mentioned.includes('CHF')) base = 'CHF';
+    let symbols = mentioned.filter((c) => c !== base);
+    if (!symbols.length) symbols = base === 'USD' ? ['HUF', 'EUR'] : ['HUF', 'USD'];
+    const days = /(év|365|éves|egy év)/.test(t) ? 365 : /(hónap|30 nap|havi|egy hónap)/.test(t) ? 30 : /(hét|heti|7 nap)/.test(t) ? 7 : 14;
+    return { content: `Megnézem az árfolyamokat (${base} → ${symbols.join(', ')}) az elmúlt ${days} napra.`, toolCalls: toolCall('fx_rates', { base, symbols, days }) };
+  }
+
+  // Szerkesztő („+ File”): célzott szerkesztés demó módban. Csak a megadott részt cseréli ki.
+  const edWord = /(szerkesztő|szerkesztőben|szerkesztőbe|editor_|\+ file)/.test(t);
+  if (edWord && has('editor_edit') && /(cseréld|javítsd|módosítsd|változtasd|írj át)/.test(t)) {
+    const m = /[„"]([^”"]+)[”"][^„"]*?[„"]([^”"]+)[”"]/.exec(text);
+    if (m) return {
+      content: 'Célzottan szerkesztem a szerkesztő dokumentumát: csak a megadott részt cserélem ki.',
+      toolCalls: toolCall('editor_edit', { find: m[1], replace: m[2] })
+    };
+  }
+  if (edWord && has('editor_list') && /(mi van|mi szerepel|listázd|melyik|milyen dokumentum|nyitva)/.test(t)) {
+    return { content: 'Megnézem, mi van a szerkesztőben.', toolCalls: toolCall('editor_list', {}) };
+  }
+  if (edWord && has('editor_read') && /(olvasd|nézd meg|mi áll|tartalma|mutasd)/.test(t)) {
+    return { content: 'Elolvasom a szerkesztő dokumentumát.', toolCalls: toolCall('editor_read', {}) };
+  }
+  // Fájltudás: minden TreeBit és TreeByte eléri; a „fájl” szót is tartalmazza, ezért a write_file előtt vizsgáljuk.
+  const fkWord = /(fájltudás|fájltudas|fájltár|fajltar|file knowledge|fk_)/.test(t);
+  if (fkWord && has('fk_write') && /(írj|szerkeszd|módosítsd|készíts|hozz létre|ments|tegyél|módosít|javítsd|fogalmazd)/.test(t)) {
+    const titleMatch = text.match(/(?:fájltudásba|fájltárba|fájltudásban|fájltárban)[,\s:–—-]+(?:egy\s+|a\s+|az\s+)?([\w\-áéíóöőúüű]+\.(?:md|txt|json|csv|js|html))/i);
+    const name = titleMatch ? titleMatch[1] : 'jegyzet.md';
+    const body = /(?:tartalma|tartalom|szövege|tartalmazzon)[:\s]+([\s\S]+)$/i.exec(text);
+    const content = body && body[1].trim().length > 2
+      ? `# ${name.replace(/\.[a-z0-9]+$/i, '')}\n\n${body[1].trim()}\n`
+      : `# ${name.replace(/\.[a-z0-9]+$/i, '')}\n\nEzt a fájlt a TreeAI demó írta a közös Fájltudásba.\n\n- Minden TreeBit és TreeByte chat eléri.\n- A felhasználó a jobb oldali Fájltudás panelen szerkesztheti.\n- Az AI az fk_list / fk_read / fk_write eszközökkel dolgozik vele.\n`;
+    return {
+      content: 'Megírom a fájlt a közös Fájltudásba, hogy minden TreeBit és TreeByte chat elérje.',
+      toolCalls: toolCall('fk_write', { path: name, content })
+    };
+  }
+  if (fkWord && has('fk_list') && /(mi van|listázd|listáz|nézd meg|nézz rá|olvasd|mi szerepel|mik vannak|milyen fájl)/.test(t)) {
+    return {
+      content: 'Megnézem, mi van a közös Fájltudásban.',
+      toolCalls: toolCall('fk_list', {})
+    };
+  }
+  if (has('write_file') && /(fájl|file|dokumentum)/.test(t) && /(készíts|írj|ments|csinálj|hozz létre|generálj)/.test(t)) {
+    return {
+      content: 'Elkészítem a fájlt a munkaterületeden.',
+      toolCalls: toolCall('write_file', {
+        path: 'demo/udvozlo.md',
+        content: '# Üdvözöl a TreeAI demó\n\nEzt a fájlt egy TreeByte ügynök hozta létre a saját munkaterületén.\n\n- A fájl a Fájlok panelen megjelenik.\n- A felhasználó átveheti, szerkesztheti vagy törölheti.\n- Valódi modellnél ide bármilyen dokumentum vagy kód kerülhet.\n'
+      })
+    };
+  }
+  if (has('note_create') && /jegyzet/.test(t) && /(készíts|írj|ments|csinálj|hozz létre)/.test(t)) {
+    return {
+      content: 'Megnyitom a jegyzetfüzetet és létrehozom a jegyzetet.',
+      toolCalls: toolCall('note_create', {
+        title: 'Demó jegyzet',
+        body: '# Demó jegyzet\n\nEz egy igazi jegyzet a TreeAI notebookjában.\n\n- [ ] Szerkeszd át nyugodtan\n- [ ] Nézd meg előnézetben\n\n> A jegyzetek helyben, a védett adatmappában tárolódnak.'
+      })
+    };
+  }
+  if (has('memory_add') && /(jegyezz meg|emlékezz|memóri)/.test(t)) {
+    const fact = text.replace(/^(jegyezz meg|emlékezz|emlékezz rá,? hogy|jegyezd meg,? hogy)\s*/i, '').trim() || text;
+    return { content: 'Elmentem a memóriámba.', toolCalls: toolCall('memory_add', { fact }) };
+  }
+  if (has('search_files') && /(keress|keres|találj).*(fájl|file|dokumentum)|fájl.*(keres|talál)/.test(t)) {
+    const q = text.replace(/.*?(?:keress|keres|találj)\s*(?:egy|egyik|valami)?\s*/i, '').replace(/(fájlt|fájlt a gépen|fájlokat|filet).*$/i, '').trim() || '.md';
+    return { content: 'Megnézem, mi van a munkaterületen.', toolCalls: toolCall('search_files', { query: q || '.md' }) };
+  }
+  if (has('web_fetch') && /https?:\/\/[^\s]+/i.test(text) && /(olvasd el|olvasd|foglald össze|elemezd|tartalmát|szövegét|mi van)/.test(t)) {
+    const urlMatch = text.match(/https?:\/\/[^\s,;)]+/i);
+    return {
+      content: 'Letöltöm az oldalt, és elolvasom a szövegét.',
+      toolCalls: toolCall('web_fetch', { url: urlMatch ? urlMatch[0] : 'https://example.com' })
+    };
+  }
+  if (has('kb_search') && /(tudásbázis|tudasbazis|tudástár|saját dokumentum|dokumentumaim|anyagaim)/.test(t) && /(keres|keresd|nézz|mi van|mit mond|foglald|kérdezz)/.test(t)) {
+    let q = text.replace(/^.*?(tudásbázis(?:ból|ban)?|tudástár(?:ból|ban)?)\s*/i, '').replace(/^(keresd ki|keress|keresd|nézz utána|nézd meg|hogy|mi van|mit mond)[^:,.!?]*[,:!?]?\s*/i, '').trim();
+    if (!q || q.length < 2) q = text.replace(/^.*?(tudásbázis(?:ból|ban)?)\s*/i, '').trim() || text;
+    q = q.replace(/^[\s:;,.!?–—-]+/, '').trim() || text;
+    return {
+      content: 'Megnézem a tudásbázist.',
+      toolCalls: toolCall('kb_search', { query: q, limit: 5 })
+    };
+  }
+  if (has('web_search') && !/(fájl|file|jegyzet)/.test(t) && /(keress|keresd|kutass|nézz utána|keress rá|weben|interneten)/.test(t)) {
+    let q = text.replace(/^\s*(kérlek[,\s]+)?(keress rá|keress|keresd|kutass|nézz utána)[^:,.!?]*[,:!?]?\s*/i, '').replace(/\s*(a weben|az interneten|a neten|nekem|kérlek)\s*/gi, ' ').trim();
+    if (!q || q.length < 2) q = text.replace(/^\s*(keress rá|keress|keresd|kutass|nézz utána)\s*/i, '').trim() || text;
+    return {
+      content: 'Keresek a weben, és összeszedem a találatokat.',
+      toolCalls: toolCall('web_search', { query: q, max_results: 5 })
+    };
+  }
+  if (has('browser') && /(nyisd meg|nyiss meg|nyisd|nézd meg|keress rá|böngésző)/.test(t)) {
+    const urlMatch = text.match(/https?:\/\/[^\s]+/i);
+    const url = urlMatch ? urlMatch[0] : 'https://example.com';
+    return {
+      content: 'Megnyitom az oldalt a saját böngészőmben, és elolvasom.',
+      toolCalls: toolCall('browser', { action: 'read', url })
+    };
+  }
+  if (has('run_shell') && /(futtass|parancs|shell|terminál)/.test(t)) {
+    return {
+      content: 'Egy rövid demóparancsot futtatok – ehhez a jóváhagyásodat fogom kérni.',
+      toolCalls: toolCall('run_shell', { command: 'echo Hello from TreeAI' })
+    };
+  }
+  if (has('request_secret') && /(jelszó|titok|bankkártya|kártyaadat)/.test(t)) {
+    return {
+      content: 'Ehhez biztonságos kitöltőablakot nyitok, hogy az értéket ne lássam.',
+      toolCalls: toolCall('request_secret', {
+        label: 'Demó jelszó',
+        kind: 'password',
+        reason: 'A demó bemutatja a külön titokbeviteli ablakot. Az érték soha nem kerül a beszélgetésbe.'
+      })
+    };
+  }
+  const mcpNames = [...toolNames].filter((n) => String(n).startsWith('mcp__'));
+  if (mcpNames.length && /(mcp|model context)/i.test(text)) {
+    const chosen = mcpNames.find((n) => /echo_text$/.test(n)) || mcpNames[0];
+    const args = /echo_text$/.test(chosen) ? { text: 'Szia TreeAI, itt az MCP szerver!' } : (/add_numbers$/.test(chosen) ? { a: 2, b: 3 } : {});
+    return {
+      content: 'Megszólítom a csatlakoztatott MCP szervert, és a jóváhagyásodat fogom kérni az eszközhíváshoz.',
+      toolCalls: toolCall(chosen, args)
+    };
+  }
+  if (has('task_create') && /feladat/.test(t) && /(készíts|adj|hozz létre|írj)/.test(t)) {
+    return {
+      content: 'Felvettem a feladatot a közös táblára.',
+      toolCalls: toolCall('task_create', { title: text.slice(0, 100), description: 'A demó módban létrehozott feladat.' })
+    };
+  }
+
+  if (/^(szia|helló|hello|hali|hi|jó (reggelt|estét|napot))/i.test(text)) {
+    return {
+      content: `Szia! 🌿 **Demó módban** vagyok, API kulcs nélkül, de az alkalmazás minden felülete működik. Kipróbálhatod: kérj tőlem egy fájlt („Készíts egy fájlt!”), egy jegyzetet, vagy nyisd meg a Beállításokat egy valódi modellhez.\n\n_Amit most írtál:_ „${text.slice(0, 300)}”`
+    };
+  }
+  return {
+    content: `**Demó válasz** (API kulcs nélkül)\n\nEzt írtad: „${text.slice(0, 500)}”\n\nA demó mód nem valódi nagy nyelvi modell, csak az alkalmazás felületeit és eszközeit mutatja be. Valódi beszélgetéshez nyisd meg a bal alsó sarokban a **Beállításokat**, és adj meg egy OpenAI-kompatibilis szolgáltatót (OpenAI, OpenRouter, Ollama vagy egyéni cím).\n\n${hasPrevAssistant ? '' : 'Tipp: kérj egy fájlt, jegyzetet, feladatot, vagy böngészőműveletet – a demó ezeket végigcsinálja.'}`
+  };
+}
+
+module.exports = { normalizeBaseUrl, listModels, testConnection, streamChat };

@@ -1,0 +1,1759 @@
+const { _electron } = require('playwright-core');
+const fs = require('fs');
+const { createDavServer } = require('./mock-dav');
+// Valódi X kurzor mozgatása (Xvfb alatt a Playwright mouse.move nem mozdítja a rendszerkurzort,
+// így a főfolyamat screen.getCursorScreenPoint() nem látná). Ha nincs xdotool, marad a Playwright.
+function moveRealCursor(x, y) {
+  try {
+    require('child_process').execFileSync('xdotool', ['mousemove', String(x), String(y)], { stdio: 'ignore' });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+(async () => {
+  const dataDir = '/tmp/treeai-uitest';
+  fs.rmSync(dataDir, { recursive: true, force: true });
+  // A kisállat önálló mozgását (célpontra szállás, unatkozó ugrás) a teszt kikapcsolja,
+  // hogy a képernyőképek és a kattintások kiszámíthatók legyenek; a reakciókat és a
+  // kalitkát így is végigpróbáljuk.
+  const app = await _electron.launch({ args: ['.', '--no-sandbox'], env: { ...process.env, TREEAI_DATA_DIR: dataDir, TREEAI_PET_ROAM: '0', TREEAI_PET_BORED: '0' } });
+  const win = await app.firstWindow();
+  win.setDefaultTimeout(20000);
+  const logs = [];
+  win.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`); });
+  win.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
+  // A többi ablak (titokbekérő, kisállat, Quick Chat) konzolhibáit is figyeljük.
+  const winLogs = [];
+  app.on('window', (w) => {
+    if (w === win) return;
+    w.on('console', (m) => { if (m.type() === 'error') winLogs.push(`[más ablak] ${m.text()}`); });
+    w.on('pageerror', (e) => winLogs.push(`[más ablak pageerror] ${e.message}`));
+  });
+  const shot = async (n) => { await win.screenshot({ path: `artifacts/${n}.png` }); };
+  const step = async (name, fn) => { try { await fn(); console.log('OK', name); } catch (e) { console.log('FAIL', name, e.message.split('\n')[0]); } };
+  // Panel fül megnyitása úgy, hogy az már nyitott fülre kattintva ne zárja be a panelt.
+  const ensurePanel = async (tab) => {
+    await dismissModals();
+    const already = await win.evaluate((t) => {
+      const s = document.querySelector('#sidepanel');
+      const active = document.querySelector('#rightRail .panel-toggle.active');
+      return !!(s && s.classList.contains('open') && active && active.dataset.panel === t);
+    }, tab);
+    if (!already) {
+      await win.locator(`.panel-toggle[data-panel="${tab}"]`).click();
+      const ok = await win.waitForFunction((t) => {
+        const v = document.querySelector(`[data-panel-view="${t}"]`);
+        return !!(v && v.classList.contains('active'));
+      }, tab, { timeout: 4000 }).then(() => true).catch(() => false);
+      if (!ok) { await win.evaluate((t) => window.openPanel(t), tab); }
+    }
+    await win.waitForFunction((t) => {
+      const v = document.querySelector(`[data-panel-view="${t}"]`);
+      return !!(v && v.classList.contains('active'));
+    }, tab, { timeout: 15000 });
+  };
+  const send = async (text) => {
+    await win.locator('#composerInput').fill(text);
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 15000 });
+    await win.waitForTimeout(700);
+  };
+  // TreeBit / TreeByte fül váltása a bal oldali szegmensgombbal.
+  const setKind = async (kind) => {
+    await win.locator(`#kindSwitch [data-kind="${kind}"]`).click();
+    await win.waitForFunction((k) => state.kindFilter === k, kind, { timeout: 5000 });
+    await win.waitForTimeout(250);
+  };
+  // Visszatérés a chathez (AI) a jobb sáv AI gombjával, ha panel van nyitva.
+  const backToChat = async () => {
+    const open = await win.evaluate(() => !!(state.panel && state.panel.open));
+    if (open) {
+      await win.locator('#rightRail [data-rail-chat]').click();
+      await win.waitForFunction(() => !(state.panel && state.panel.open), null, { timeout: 5000 });
+      await win.waitForTimeout(250);
+    }
+  };
+  // Ha egy korábbi lépés hibája miatt nyitva maradt egy modal, zárjuk be, hogy ne blokkolja a következő lépést.
+  const dismissModals = async () => {
+    for (let i = 0; i < 3; i++) {
+      const open = await win.evaluate(() => { const m = document.querySelector('#modalRoot'); return !!(m && m.childElementCount && (m.innerText || '').trim().length); });
+      if (!open) break;
+      const btn = win.locator('#modalRoot [data-close-modal]').first();
+      if (await btn.count()) await btn.click({ timeout: 3000 }).catch(() => {});
+      else await win.keyboard.press('Escape');
+      await win.waitForTimeout(300);
+    }
+  };
+  await win.waitForTimeout(1800);
+  await shot('01-start');
+  await step('first run: welcome screen, then start', async () => {
+    await win.waitForSelector('#modalRoot .onboard-grid', { timeout: 10000 });
+    const ob = await win.evaluate(() => ({
+      title: (document.querySelector('#modalRoot .modal-head h2') || {}).textContent || '',
+      cards: [...document.querySelectorAll('#modalRoot .onboard-card b')].map((e) => e.textContent),
+      hasStart: !!document.querySelector('#obStart'), hasSettings: !!document.querySelector('#obSettings'),
+      text: (document.querySelector('#modalRoot .modal').innerText || '').replace(/\s+/g, ' ').slice(0, 220)
+    }));
+    console.log('   onboarding:', JSON.stringify(ob));
+    if (!/Üdvözöl a TreeAI/.test(ob.title)) throw new Error('Az első indításnál nincs üdvözlő ablak: ' + ob.title);
+    if (ob.cards.length < 3 || !ob.hasStart || !ob.hasSettings) throw new Error('Az üdvözlő ablak hiányos.');
+    await shot('01b-first-run');
+    await win.locator('#obStart').click();
+    await win.waitForFunction(() => !document.querySelector('#modalRoot .modal-backdrop'), null, { timeout: 5000 });
+    const done = await win.evaluate(() => window.treeai.invoke('app:getState').then((s) => !!(s.settings && s.settings.onboardingDone)));
+    if (!done) throw new Error('A „Kezdjük el” után az onboardingDone nem mentődött el.');
+  });
+
+  await step('built-in agents: only Bit and Byte', async () => {
+    const agents = await win.evaluate(() => state.agents.map((a) => ({ id: a.id, name: a.name, kind: a.kind })));
+    console.log('   agents:', JSON.stringify(agents));
+    if (agents.length !== 2) throw new Error('Nem pontosan 2 beépített ügynök van: ' + JSON.stringify(agents));
+    const bit = agents.find((a) => a.kind === 'bit');
+    const byte = agents.find((a) => a.kind === 'byte');
+    if (!bit || bit.name !== 'Bit' || bit.id !== 'bit') throw new Error('A beépített TreeBit nem „Bit”: ' + JSON.stringify(bit));
+    if (!byte || byte.name !== 'Byte' || byte.id !== 'byte') throw new Error('A beépített TreeByte nem „Byte”: ' + JSON.stringify(byte));
+    const legacy = ['bit-menta', 'byte-bagoly', 'byte-hangya', 'byte-toll'];
+    if (agents.some((a) => legacy.includes(a.id))) throw new Error('Régi példaügynök maradt: ' + JSON.stringify(agents));
+    const sel = await win.evaluate(() => state.selection);
+    console.log('   default selection:', JSON.stringify(sel), '| kind:', await win.evaluate(() => state.kindFilter));
+  });
+  await step('demo file', async () => {
+    await setKind('byte');
+    await backToChat();
+    await win.locator('.agent-item[data-agent-id="byte"]').click();
+    await win.waitForTimeout(300);
+    await send('Készíts egy fájlt!');
+    await win.waitForSelector('.files-preview-title', { timeout: 20000 });
+    console.log('   preview:', await win.locator('.files-preview-title').innerText(), '| panel:', await win.locator('#panelHeader').innerText());
+    await shot('02-file-created');
+  });
+  await step('notes panel', async () => {
+    await ensurePanel('notes');
+    await win.waitForSelector('.notes-shell', { timeout: 20000 });
+    await win.locator('#noteNewBtn').click();
+    await win.waitForSelector('#noteTitleInput');
+    await win.locator('#noteTitleInput').fill('Teszt jegyzet');
+    await win.locator('#noteEditor').fill('# Címsor\n\nEz egy **próba** jegyzet.\n\n- első\n- második');
+    await win.waitForTimeout(900);
+    await win.locator('[data-note-mode="split"]').click();
+    await win.waitForTimeout(400);
+    console.log('   notes list:', (await win.locator('#notesList').innerText()).replace(/\n/g, ' | ').slice(0, 120));
+    console.log('   preview html:', (await win.locator('#notePreview').innerHTML()).slice(0, 100));
+    await shot('03-notes');
+  });
+  await step('notes: clicking another note in the list loads that note', async () => {
+    await ensurePanel('notes');
+    await win.waitForSelector('.notes-shell', { timeout: 20000 });
+    await win.locator('[data-note-mode="edit"]').click().catch(() => {});
+    await win.waitForTimeout(300);
+    // Második jegyzet létrehozása
+    await win.locator('#noteNewBtn').click();
+    await win.waitForSelector('#noteTitleInput');
+    await win.locator('#noteTitleInput').fill('Második jegyzet');
+    await win.locator('#noteEditor').fill('A második jegyzet tartalma.');
+    await win.waitForTimeout(900);
+    const titles = await win.locator('#notesList .note-item .note-item-title').allTextContents();
+    if (titles.length < 2) throw new Error('Két jegyzet kell a váltás teszteléséhez: ' + JSON.stringify(titles));
+    // Kattintás az első („Teszt jegyzet”) elemre: a cím és a tartalom is annak kell legyen.
+    const firstItem = win.locator('#notesList .note-item', { hasText: 'Teszt jegyzet' }).first();
+    const firstId = await firstItem.getAttribute('data-note-id');
+    await firstItem.click();
+    await win.waitForFunction(() => { const t = document.querySelector('#noteTitleInput'); return !!(t && t.value === 'Teszt jegyzet'); }, null, { timeout: 6000 });
+    const ed1 = await win.locator('#noteEditor').inputValue();
+    if (!ed1.includes('próba')) throw new Error('A kiválasztott jegyzet tartalma nem töltődött be: ' + ed1.slice(0, 80));
+    const activeId = await win.evaluate(() => state.notesUI.selectedId);
+    if (activeId !== firstId) throw new Error('A kiválasztott jegyzet nem lett az aktív: ' + activeId + ' / ' + firstId);
+    await shot('03b-notes-switch');
+    // Vissza a második jegyzetre
+    await win.locator('#notesList .note-item', { hasText: 'Második jegyzet' }).first().click();
+    await win.waitForFunction(() => { const t = document.querySelector('#noteTitleInput'); return !!(t && t.value === 'Második jegyzet'); }, null, { timeout: 6000 });
+    const ed2 = await win.locator('#noteEditor').inputValue();
+    if (!ed2.includes('második jegyzet tartalma')) throw new Error('Visszaváltásnál nem a második jegyzet töltődött be: ' + ed2.slice(0, 80));
+    console.log('   note switch OK:', firstId, '→', activeId, '| notes:', titles.join(' / '));
+  });
+  await step('tasks panel', async () => {
+    await ensurePanel('tasks');
+    await win.waitForSelector('.tasks-shell');
+    await win.locator('#taskAddBtn').click();
+    await win.waitForSelector('#taskTitle');
+    await win.locator('#taskTitle').fill('Teszt feladat');
+    await win.locator('#taskDesc').fill('Írj egy rövid összefoglalót.');
+    const opts = await win.locator('#taskAssignee option').allTextContents();
+    console.log('   assignees:', opts.join(', '));
+    await win.locator('#taskAssignee').selectOption({ index: 1 });
+    await win.locator('#taskSaveBtn').click();
+    await win.waitForTimeout(600);
+    console.log('   kanban:', (await win.locator('#kanban').innerText()).replace(/\n+/g, ' | ').slice(0, 160));
+    await shot('04-tasks');
+  });
+  await step('agent modal', async () => {
+    await ensurePanel('tasks');
+    await win.locator('#newAgentBtn').click();
+    await win.waitForSelector('#agName');
+    await win.locator('#agName').fill('Teszt ügynök');
+    await win.locator('#agTagline').fill('Próba munkatárs');
+    await win.locator('[data-emoji="🦊"]').click();
+    await win.locator('[data-cap="browser"]').uncheck();
+    await win.locator('input[name="agAccess"][value="computer"]').check();
+    await win.locator('#agAccessModes').getByText('Az egész gép').click();
+    await shot('05-agent-modal');
+    await win.locator('#agSaveBtn').click();
+    await win.waitForTimeout(800);
+    console.log('   topbar after create:', (await win.locator('#topbar').innerText()).replace(/\n/g, ' | ').slice(0, 160));
+  });
+  await step('memory modal', async () => {
+    await win.locator('#memoryBtn').click();
+    await win.waitForSelector('#memoryNew');
+    await win.locator('#memoryNew').fill('Mindig magyarul válaszolj.');
+    await win.locator('#memoryAddBtn').click();
+    await win.locator('#memorySaveBtn').click();
+    await win.waitForTimeout(500);
+    console.log('   memory btn:', await win.locator('#memoryBtn').innerText());
+  });
+  await step('settings modal', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await shot('06-settings');
+    await win.locator('[data-settings-tab="appearance"]').click();
+    await win.waitForTimeout(300);
+    await win.locator('[data-theme-choice="dark"]').click();
+    await win.waitForTimeout(500);
+    await shot('07-settings-dark');
+    await win.locator('[data-settings-tab="secrets"]').click();
+    await win.waitForTimeout(300);
+    await shot('08-settings-secrets');
+    await win.locator('[data-settings-tab="appearance"]').click();
+    await win.waitForTimeout(200);
+    await win.locator('[data-theme-choice="light"]').click();
+    await win.waitForTimeout(300);
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('group modal', async () => {
+    await setKind('byte');
+    if (!(await win.locator('#groupsSection').isVisible())) throw new Error('A Csapatok szekció nem látszik a TreeByte fülön.');
+    await win.locator('#newGroupBtn').click();
+    await win.waitForSelector('#grName');
+    await win.locator('#grName').fill('Teszt csapat');
+    await win.locator('[data-member]').first().check();
+    await win.locator('[data-member]').nth(1).check();
+    await shot('09-group-modal');
+    await win.locator('#grSaveBtn').click();
+    await win.waitForTimeout(700);
+    console.log('   group topbar:', (await win.locator('#topbar').innerText()).replace(/\n/g, ' | ').slice(0, 160));
+    await shot('10-group');
+  });
+  await step('scheduled task', async () => {
+    await ensurePanel('schedule');
+    await win.waitForSelector('.schedule-shell', { timeout: 20000 });
+    await win.locator('#scheduleNewBtn').click();
+    await win.waitForSelector('#schedTitle');
+    await win.locator('#schedTitle').fill('Teszt ütemezés');
+    await win.locator('#schedPrompt').fill('Szia!');
+    await win.locator('#schedEvery').fill('60');
+    await shot('11-schedule-modal');
+    await win.locator('#schedSaveBtn').click();
+    await win.waitForSelector('.schedule-card', { timeout: 20000 }).catch(async (e) => {
+      const diag = await win.evaluate(() => ({
+        modal: (document.querySelector('#modalRoot')?.innerText || '').replace(/\s+/g, ' ').slice(0, 220),
+        toasts: (document.querySelector('#toastRoot')?.innerText || '').replace(/\s+/g, ' ').slice(0, 220),
+        tasks: ((state.schedule && state.schedule.tasks) || []).map((t) => `${t.id}:${t.title}:${t.agentId}`),
+        agents: state.agents.map((a) => `${a.id}:${a.name}`),
+        panel: { open: state.panel.open, tab: state.panel.tab, cls: document.querySelector('#sidepanel')?.className, body: document.body.className },
+        cards: document.querySelectorAll('.schedule-card').length,
+        viewHtml: (document.querySelector('[data-panel-view="schedule"]')?.innerText || '').replace(/\s+/g, ' ').slice(0, 200)
+      }));
+      console.log('   schedule diagnostics:', JSON.stringify(diag));
+      throw e;
+    });
+    await win.waitForTimeout(400);
+    await shot('11b-schedule-created');
+    await win.locator('[data-sched-run]').click();
+    await win.waitForFunction(() => {
+      const el = document.querySelector('.schedule-card .schedule-status');
+      return el && /Sikeres|Hiba/.test(el.textContent || '');
+    }, null, { timeout: 25000 });
+    console.log('   schedule card:', (await win.locator('.schedule-card').innerText()).replace(/\n+/g, ' | ').slice(0, 260));
+    await win.locator('.schedule-result summary').click();
+    await win.waitForTimeout(300);
+    await shot('11-schedule');
+  });
+  await step('painting demo image', async () => {
+    await ensurePanel('paint');
+    await win.waitForSelector('.paint-shell', { timeout: 20000 });
+    await win.locator('#paintPrompt').fill('Pasztell hegyi tó hajnalban, finom ködben');
+    await win.locator('#paintGo').click();
+    await win.waitForSelector('.paint-card img', { timeout: 20000 });
+    await win.waitForTimeout(500);
+    console.log('   paint:', (await win.locator('.paint-result-head').innerText()).replace(/\n+/g, ' | ').slice(0, 160));
+    await shot('11c-paint');
+  });
+  await step('MCP settings add server', async () => {
+    await win.keyboard.press('Control+,');
+    await win.waitForSelector('#settingsNav');
+    await win.locator('[data-settings-tab="mcp"]').click();
+    await win.waitForSelector('#mcpAddBtn');
+    await win.waitForTimeout(400);
+    console.log('   mcp cards at open:', await win.locator('.mcp-card').count(), '| first:', (await win.locator('.mcp-card').first().innerText().catch(() => '')).replace(/\n+/g, ' | ').slice(0, 160));
+    await shot('12-mcp-empty');
+    await win.locator('#mcpAddBtn').click();
+    await win.waitForSelector('#mcpName');
+    await win.locator('#mcpName').fill('Teszt MCP szerver');
+    await win.locator('#mcpCommand').fill(process.execPath);
+    await win.locator('#mcpArgs').fill(require('path').join(__dirname, 'mcp-test-server.js'));
+    await shot('12-mcp-editor');
+    await win.locator('#mcpSaveBtn').click();
+    await win.waitForFunction(() => {
+      const card = [...document.querySelectorAll('.mcp-card')].find((c) => /Teszt MCP szerver/.test(c.textContent || ''));
+      return card && /Csatlakozva/.test(card.textContent || '');
+    }, null, { timeout: 25000 });
+    console.log('   mcp card:', (await win.locator('.mcp-card', { hasText: 'Teszt MCP szerver' }).first().innerText()).replace(/\n+/g, ' | ').slice(0, 240));
+    await shot('12-mcp-settings');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('MCP tool call with approval', async () => {
+    await win.evaluate(() => {
+      const a = state.agents.find((x) => x.kind === 'byte' && x.capabilities && x.capabilities.collaboration);
+      selectOwner('agent', a.id);
+    });
+    await win.waitForTimeout(600);
+    await win.locator('#composerInput').fill('Használd az MCP szervert!');
+    await win.locator('#sendBtn').click();
+    await win.waitForSelector('#approvalRoot .approval-card', { timeout: 10000 });
+    console.log('   approval:', (await win.locator('#approvalRoot .approval-card').innerText()).replace(/\n+/g, ' | ').slice(0, 220));
+    await shot('13-mcp-approval');
+    await win.locator('#apprAllow').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 20000 });
+    await win.waitForTimeout(800);
+    const chatText = await win.locator('#chatScroll').innerText();
+    console.log('   chat has MCP answer:', chatText.includes('MCP válasz'), '| snippet:', chatText.replace(/\n+/g, ' ').slice(-240));
+    await shot('14-mcp-chat');
+  });
+  await step('shell command approval', async () => {
+    await win.locator('#composerInput').fill('Futtass egy parancsot!');
+    await win.locator('#sendBtn').click();
+    await win.waitForSelector('#approvalRoot .approval-card', { timeout: 10000 });
+    await win.waitForSelector('#apprRemember');
+    await shot('15-shell-approval');
+    await win.locator('#apprRemember').check();
+    await win.locator('#apprAllow').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 20000 });
+    await win.waitForTimeout(800);
+    const chatText = await win.locator('#chatScroll').innerText();
+    console.log('   shell output visible:', chatText.includes('Hello from TreeAI'));
+    await shot('15b-shell-result');
+  });
+  await step('secret modal', async () => {
+    const secretWinPromise = app.waitForEvent('window', { timeout: 12000 }).catch(() => null);
+    await win.locator('#composerInput').fill('Kérek jelszót!');
+    await win.locator('#sendBtn').click();
+    const sec = await secretWinPromise;
+    if (!sec) throw new Error('Nem jelent meg a titokbekérő ablak.');
+    await sec.waitForSelector('#submitBtn', { timeout: 10000 });
+    // A titokbekérő ablak a megnyílás után 60 ms-mal az első mezőre fókuszál (korábban itt hiányzó
+    // safeFocus függvény miatt ReferenceError volt); ellenőrizzük a fókuszt és hogy nincs konzolhiba.
+    await sec.waitForTimeout(350);
+    const focusedName = await sec.evaluate(() => (document.activeElement && document.activeElement.name) || '');
+    if (focusedName !== 'password') throw new Error('A titokbekérő ablakban nem a jelszó mező kapott fókuszt: ' + focusedName);
+    const secErr = winLogs.filter((l) => /safeFocus|ReferenceError|TypeError/.test(l));
+    if (secErr.length) throw new Error('A titokbekérő ablakban konzolhiba volt: ' + secErr.join(' | '));
+    await sec.locator('input[name="password"]').fill('Titkos-Jelszo-123');
+    await sec.screenshot({ path: 'artifacts/16-secret-modal.png' });
+    // A titokablak a beküldés után azonnal bezárul, ezért a kattintás hibája (bezárult oldal) nem baj.
+    await sec.locator('#submitBtn').click({ timeout: 8000 }).catch(async (e) => {
+      console.log('   (titokablak bezárult a kattintás közben)', String(e.message).split('\n')[0]);
+      await sec.evaluate(() => { const b = document.querySelector('#submitBtn'); if (b) b.click(); }).catch(() => {});
+    });
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 20000 });
+    await win.waitForTimeout(900);
+    const chatText = await win.locator('#chatScroll').innerText();
+    console.log('   secret not leaked:', !chatText.includes('Titkos-Jelszo-123'), '| saved:', chatText.includes('biztonságos') || chatText.includes('sikerült'));
+    await shot('16-secret-result');
+  });
+  await step('regenerate reply', async () => {
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(500);
+    await win.locator('#composerInput').fill('Szia!');
+    await win.keyboard.press('Enter');
+    await win.waitForFunction(() => document.querySelectorAll('.msg.assistant .msg-bubble').length > 0 && !document.querySelector('#streamingMsg'), null, { timeout: 15000 });
+    await win.waitForTimeout(500);
+    const before = await win.locator('.msg').count();
+    const firstText = await win.locator('.msg.assistant .msg-bubble').last().innerText();
+    const regenBtn = win.locator('[data-regen-msg]');
+    console.log('   regen button count:', await regenBtn.count());
+    await regenBtn.click();
+    await win.waitForTimeout(700);
+    await win.waitForFunction(() => document.querySelectorAll('.msg.assistant .msg-bubble').length > 0 && !document.querySelector('#streamingMsg') && !document.querySelector('.msg.assistant.streaming'), null, { timeout: 15000 });
+    await win.waitForTimeout(600);
+    const after = await win.locator('.msg').count();
+    const secondText = await win.locator('.msg.assistant .msg-bubble').last().innerText();
+    console.log('   msgs before/after:', before, after, '| reply non-empty:', firstText.trim().length > 0 && secondText.trim().length > 0);
+    if (!(before === after && before === 2)) throw new Error('Az újragenerálás nem tartotta meg az üzenetszámot.');
+    await shot('17-regenerate');
+  });
+  await step('web search and fetch', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.waitForSelector('#setWebProvider', { timeout: 20000 });
+    const providers = await win.locator('#setWebProvider option').allTextContents();
+    console.log('   web providers:', providers.join(' | '));
+    await win.locator('#settingsPanel').evaluate((el) => { const w = el.querySelector('#setWebProvider'); if (w) w.scrollIntoView({ block: 'center' }); });
+    await win.waitForTimeout(300);
+    await shot('19-web-settings');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(400);
+    await win.locator('#composerInput').fill('Keress rá a weben, mi az az Electron');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 30000 });
+    await win.waitForTimeout(700);
+    const searchText = await win.locator('#chatScroll').innerText();
+    console.log('   search reply:', searchText.replace(/\n+/g, ' ').slice(0, 240));
+    if (!/Megnéztem a webet/.test(searchText) || !/találat|Keresés:/.test(searchText)) throw new Error('A webes keresés válasza hiányos.');
+    await shot('20-web-search');
+    await win.locator('#composerInput').fill('Olvasd el a https://example.com oldalt');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 30000 });
+    await win.waitForTimeout(700);
+    const fetchText = await win.locator('#chatScroll').innerText();
+    console.log('   fetch reply:', fetchText.replace(/\n+/g, ' ').slice(-260));
+    if (!/Example Domain|Elolvastam az oldalt/.test(fetchText)) throw new Error('Az oldalolvasás válasza hiányos.');
+    await shot('21-web-fetch');
+  });
+  await step('knowledge base', async () => {
+    await ensurePanel('knowledge');
+    await win.waitForSelector('.kb-shell', { timeout: 15000 });
+    await win.waitForTimeout(300);
+    await win.locator('#kbNewBase').click();
+    await win.waitForSelector('#kbNewName', { timeout: 15000 });
+    await win.locator('#kbNewName').fill('Kertészet');
+    await win.locator('#kbNewDesc').fill('Növények gondozása saját jegyzetekből');
+    console.log('   kb new base form:', JSON.stringify(await win.evaluate(() => ({ name: document.querySelector('#kbNewName') && document.querySelector('#kbNewName').value, desc: document.querySelector('#kbNewDesc') && document.querySelector('#kbNewDesc').value }))));
+    await win.locator('#kbNewSave').click();
+    await win.waitForSelector('.kb-detail', { timeout: 15000 });
+    await win.locator('#kbAddText').click();
+    await win.waitForSelector('#kbDocTitle', { timeout: 15000 });
+    await win.locator('#kbDocTitle').fill('Paradicsom gondozás');
+    await win.locator('#kbDocText').fill('A paradicsom szereti a napos helyet, és hetente kétszer kell öntözni. A föld legyen gazdag komposztban, és a leveleket ne érje víz, hogy elkerüljük a betegségeket. A palántákat május közepén ültessük ki a kertbe, legalább 60 centiméter távolságra egymástól.');
+    await win.locator('#kbDocSave').click();
+    await win.waitForSelector('.kb-doc', { timeout: 15000 });
+    await win.waitForTimeout(500);
+    await win.locator('#kbQuery').fill('paradicsom');
+    await win.locator('#kbSearchBtn').click();
+    await win.waitForSelector('.kb-res', { timeout: 15000 });
+    const kbText = (await win.locator('.kb-shell').innerText()).replace(/\n+/g, ' | ');
+    console.log('   kb:', kbText.slice(0, 420));
+    if (!/Paradicsom gondozás/.test(kbText)) throw new Error('A tudásbázis panelből hiányzik a dokumentum: ' + kbText.slice(0, 420));
+    if (!/Kertészet/.test(kbText)) throw new Error('A tudásbázis panelből hiányzik a bázis neve: ' + kbText.slice(0, 420));
+    await shot('22-kb');
+  });
+  await step('knowledge search in chat', async () => {
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(500);
+    await win.locator('#composerInput').fill('Keress a tudásbázisban: paradicsom gondozás');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 30000 });
+    await win.waitForTimeout(800);
+    const chatText = await win.locator('#chatScroll').innerText();
+    console.log('   kb chat:', chatText.replace(/\n+/g, ' ').slice(0, 320));
+    if (!/Megnéztem a tudásbázist/.test(chatText) || !/Paradicsom/.test(chatText)) throw new Error('A tudásbázis-keresés válasza hiányos.');
+    await shot('23-kb-chat');
+  });
+  await step('command palette and snippet insert', async () => {
+    await win.locator('#composerInput').fill('');
+    await win.keyboard.press('Control+k');
+    await win.waitForSelector('#paletteRoot .palette', { timeout: 20000 });
+    await win.waitForTimeout(300);
+    const allCount = await win.locator('.palette-item').count();
+    await win.locator('#paletteInput').fill('foglald');
+    await win.waitForTimeout(250);
+    const filtered = await win.locator('.palette-item').allInnerTexts();
+    console.log('   palette items all:', allCount, '| filtered:', filtered.map((t) => t.replace(/\n+/g, ' / ')).join(' || ').slice(0, 160));
+    if (allCount < 10) throw new Error('A parancspaletta túl kevés elemet mutat.');
+    await shot('24-palette');
+    await win.keyboard.press('Enter');
+    await win.waitForTimeout(500);
+    const composerVal = await win.locator('#composerInput').inputValue();
+    console.log('   composer after snippet:', composerVal.replace(/\n+/g, ' ').slice(0, 120));
+    if (!/Foglald össze az alábbi szöveget/.test(composerVal)) throw new Error('A snippet nem került a beírómezőbe.');
+    await win.locator('#composerInput').fill('');
+  });
+  await step('snippet manager', async () => {
+    await win.keyboard.press('Control+k');
+    await win.waitForSelector('#paletteRoot .palette', { timeout: 20000 });
+    await win.locator('#paletteInput').fill('snippetek kezel');
+    await win.waitForTimeout(250);
+    await win.keyboard.press('Enter');
+    await win.waitForSelector('#snipNew', { timeout: 20000 });
+    try {
+    const before = await win.locator('.snip-row').count();
+    await win.locator('#snipNew').click();
+    await win.waitForSelector('#snipTitle');
+    await win.locator('#snipTitle').fill('Teszt snippet');
+    await win.locator('#snipText').fill('Ez egy próba snippet szövege, amelyet a teszt hozott létre.');
+    await win.locator('#snipSave').click();
+    await win.waitForFunction(() => [...document.querySelectorAll('.snip-row')].some((r) => /Teszt snippet/.test(r.textContent || '')), null, { timeout: 20000 }).catch(async (e) => {
+      console.log('   snippet save diagnostics: modal=', (await win.locator('#modalRoot').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200), '| toasts=', (await win.locator('#toastRoot').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200), '| rows=', await win.locator('.snip-row').count());
+      throw e;
+    });
+    await win.waitForTimeout(300);
+    const after = await win.locator('.snip-row').count();
+    console.log('   snippets before/after:', before, after, '| list:', (await win.locator('.snip-list').innerText()).replace(/\n+/g, ' | ').slice(0, 180));
+    if (after !== before + 1) throw new Error('Az új snippet nem jelent meg a listában.');
+    await shot('25-snippets');
+    } finally {
+      await dismissModals();
+    }
+  });
+  await step('edit and resend message', async () => {
+    const editBtn = win.locator('[data-edit-msg]').last();
+    await editBtn.click();
+    await win.waitForSelector('#editMsgText', { timeout: 20000 });
+    await win.locator('#editMsgText').fill('Keress a tudásbázisban: paradicsom');
+    await shot('26-edit-modal');
+    await win.locator('#editMsgSave').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop') && !document.querySelector('#streamingMsg') && document.querySelectorAll('.msg.assistant .msg-bubble').length >= 1, null, { timeout: 30000 });
+    await win.waitForTimeout(900);
+    const chatText = await win.locator('#chatScroll').innerText();
+    console.log('   edited chat:', chatText.replace(/\n+/g, ' ').slice(0, 240));
+    if (!/paradicsom/.test(chatText) || !/módosítva/.test(chatText)) throw new Error('A szerkesztés nem érvényesült.');
+    const msgCount = await win.locator('.msg.user').count();
+    if (msgCount !== 1) throw new Error('A szerkesztés után nem egy felhasználói üzenet maradt.');
+    await shot('27-edited');
+  });
+  await step('compare agents', async () => {
+    const before = await win.locator('.msg.assistant .msg-bubble').count();
+    await win.locator('#compareBtn').click();
+    await win.waitForSelector('#compareSave', { timeout: 20000 });
+    await win.waitForTimeout(300);
+    await win.locator('[data-compare-agent]').nth(0).check();
+    await win.locator('[data-compare-agent]').nth(1).check();
+    await shot('28-compare-modal');
+    await win.locator('#compareSave').click();
+    await win.waitForFunction(() => /Összehasonlítás · 2/.test(document.querySelector('#compareBtn')?.textContent || ''), null, { timeout: 20000 });
+    // Az összehasonlítás csak arra a beszélgetésre érvényes, amelyikben bekapcsolták (az új nem örökli),
+    // ezért itt, ugyanebben a beszélgetésben küldünk egy üzenetet: három ügynök válaszol.
+    await win.locator('#composerInput').fill('Szia!');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 30000 });
+    await win.waitForTimeout(1500);
+    const after = await win.locator('.msg.assistant .msg-bubble').count();
+    const names = (await win.locator('.msg.assistant .msg-meta .meta-name').allInnerTexts()).slice(-3);
+    console.log('   compare replies:', after - before, '| senders:', names.join(', '), '| topbar:', (await win.locator('#compareBtn').innerText()).trim());
+    if (after - before < 3) throw new Error('Az összehasonlítás nem adott három választ (kapott: ' + (after - before) + ').');
+    await shot('29-compare');
+    // Összehasonlítás kikapcsolása a modálban, hogy a következő üzenetekre már egy ügynök válaszoljon.
+    await win.locator('#compareBtn').click();
+    await win.waitForSelector('#compareClear', { timeout: 20000 });
+    await win.locator('#compareClear').click();
+    await win.waitForFunction(() => !/Összehasonlítás ·/.test(document.querySelector('#compareBtn')?.textContent || ''), null, { timeout: 20000 });
+    // Új beszélgetés: nem örökli az összehasonlítást, pontosan egy ügynök válaszol.
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(700);
+    const cmpNew = await win.evaluate(() => ((state.conversation && state.conversation.compareAgents) || []).length);
+    console.log('   new conversation compareAgents:', cmpNew, '| topbar:', (await win.locator('#compareBtn').innerText()).trim());
+    if (cmpNew !== 0) throw new Error('Az új beszélgetés örökölte az összehasonlítást: ' + cmpNew);
+    await win.locator('#composerInput').fill('Szia, egyedül!');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 30000 });
+    await win.waitForTimeout(900);
+    const one = await win.locator('.msg.assistant .msg-bubble').count();
+    console.log('   new conversation replies:', one);
+    if (one !== 1) throw new Error('Az új beszélgetésben nem pontosan egy válasz érkezett: ' + one);
+  });
+  await step('export conversation', async () => {
+    await win.locator('#exportConvBtn').click();
+    await win.waitForSelector('.export-path', { timeout: 20000 });
+    const file = (await win.locator('.export-path').innerText()).trim();
+    const exists = fs.existsSync(file);
+    const content = exists ? fs.readFileSync(file, 'utf8') : '';
+    console.log('   export path:', file, '| exists:', exists, '| chars:', content.length, '| has compare:', /Összehasonlítás:/.test(content));
+    if (!exists || !/## Te/.test(content) || !/## /.test(content)) throw new Error('Az exportált fájl hiányos.');
+    await shot('30-export');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('translate modal', async () => {
+    await win.keyboard.press('Control+Shift+T');
+    await win.waitForSelector('#trSource', { timeout: 20000 });
+    const langCount = await win.locator('#trTo option').count();
+    await win.locator('#trFrom').selectOption('hu');
+    await win.locator('#trTo').selectOption('en');
+    await win.locator('#trSource').fill('A kertben virágzanak a paradicsomok, és minden reggel meglocsolom őket.');
+    await win.locator('#trRun').click();
+    await win.waitForSelector('.tr-note', { timeout: 20000 });
+    const trText = (await win.locator('#trResult').innerText()).replace(/\n+/g, ' ');
+    console.log('   translate languages:', langCount, '| result:', trText.slice(0, 160));
+    if (langCount < 30) throw new Error('Kevés nyelv a fordítás ablakban.');
+    if (!/Valódi modell kell/.test(trText)) throw new Error('A demó jelzés hiányzik.');
+    await shot('31-translate');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('full backup', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="data"]').click();
+    await win.waitForTimeout(300);
+    await win.locator('#setBackupBtn').click();
+    await win.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /Biztonsági mentés elkészült/.test(t.textContent || '')), null, { timeout: 15000 });
+    const toastText = await win.locator('.toast').last().innerText();
+    console.log('   backup toast:', toastText.replace(/\n+/g, ' ').slice(0, 200));
+    await shot('18-backup');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('webdav backup', async () => {
+    const dav = createDavServer();
+    const davUrl = await dav.start();
+    try {
+      await win.locator('#settingsBtn').click();
+      await win.waitForSelector('#settingsPanel');
+      await win.locator('[data-settings-tab="data"]').click();
+      await win.waitForSelector('#webdavSection');
+      await win.locator('#wdUrl').fill(davUrl);
+      await win.locator('#wdUser').fill('noel');
+      await win.locator('#wdPass').fill('app-pass');
+      await win.locator('#wdDir').fill('TreeAI');
+      await win.locator('#wdSave').click();
+      await win.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /WebDAV beállítások mentve/.test(t.textContent || '')), null, { timeout: 10000 });
+      await win.waitForSelector('#webdavSection');
+      const ph = await win.locator('#wdPass').getAttribute('placeholder');
+      if (!/Mentve/.test(ph || '')) throw new Error('A jelszó nem került a titkos tárolóba (nincs Mentve jelzés).');
+      console.log('   saved: jelszó a titkos tárolóban,', ph);
+      await win.locator('#wdTest').click();
+      await win.waitForFunction(() => /kapcsolat működik/i.test(document.querySelector('#wdStatus')?.textContent || ''), null, { timeout: 10000 });
+      console.log('   test:', (await win.locator('#wdStatus').innerText()).replace(/\n+/g, ' '));
+      await win.locator('#wdUpload').click();
+      await win.waitForFunction(() => /Feltöltve/.test(document.querySelector('#wdStatus')?.textContent || ''), null, { timeout: 30000 });
+      console.log('   upload:', (await win.locator('#wdStatus').innerText()).replace(/\n+/g, ' ').slice(0, 220));
+      await win.waitForSelector('#wdList .wd-item', { timeout: 10000 });
+      console.log('   list:', (await win.locator('#wdList').innerText()).replace(/\n+/g, ' | ').slice(0, 200));
+      const stored = [...dav.files.keys()];
+      if (!stored.length) throw new Error('A mock szerverre nem került mentés.');
+      const bundle = JSON.parse(dav.files.get(stored[0]).buf.toString('utf8'));
+      if (bundle.format !== 'treeai-backup' || !bundle.files['settings.json']) throw new Error('A feltöltött mentés szerkezete hibás.');
+      console.log('   bundle:', bundle.format, 'v' + bundle.version, Object.keys(bundle.files).length, 'fájl,', stored[0]);
+      await win.locator('#webdavSection').scrollIntoViewIfNeeded();
+      await win.waitForTimeout(300);
+      await shot('32-webdav');
+      await win.locator('#modalRoot [data-close-modal]').first().click();
+      await win.waitForTimeout(300);
+    } finally { await dav.stop(); }
+  });
+  await step('right rail: AI, Jegyzet, Festés, Fájltudás and the other panels', async () => {
+    await backToChat();
+    if (!(await win.locator('#rightRail').isVisible())) throw new Error('Nincs látható jobb oldali sáv (#rightRail).');
+    const rail = await win.evaluate(() => Array.from(document.querySelectorAll('#rightRail .rail-btn')).map((b) => ({ t: (b.querySelector('.rail-label') || b).textContent.trim(), chat: b.hasAttribute('data-rail-chat'), panel: b.dataset.panel || '' })));
+    console.log('   rail:', rail.map((r) => r.t).join(' | '));
+    if (rail.length < 12) throw new Error('Túl kevés gomb a jobb sávon: ' + rail.length);
+    const head = rail.slice(0, 5).map((r) => r.t).join(',');
+    if (head !== 'AI,Jegyzet,Festés,Fájltudás,+ File') throw new Error('A jobb sáv eleje nem AI, Jegyzet, Festés, Fájltudás, + File: ' + head);
+    if (!rail.some((r) => r.panel === 'editor')) throw new Error('A jobb sávon nincs + File (szerkesztő) gomb.');
+    if (!rail[0].chat) throw new Error('A legfelső AI gomb nem a chat-váltó gomb.');
+    const geo = await win.evaluate(() => { const r = document.querySelector('#rightRail').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), vw: window.innerWidth }; });
+    console.log('   rail geometry:', JSON.stringify(geo));
+    if (geo.right > geo.vw + 1 || geo.left < geo.vw * 0.85) throw new Error('A jobb sáv nincs a jobb szélen: ' + JSON.stringify(geo));
+    const cut = await win.evaluate(() => {
+      const out = [];
+      document.querySelectorAll('#rightRail .rail-label').forEach((el) => {
+        const r = document.createRange(); r.selectNodeContents(el);
+        const tw = r.getBoundingClientRect().width, cw = el.clientWidth;
+        if (tw > cw + 0.5) out.push({ t: el.textContent.trim(), tw: Math.round(tw * 10) / 10, cw });
+      });
+      const rail = document.querySelector('#rightRail');
+      return { cut: out, overflowY: rail.scrollHeight - rail.clientHeight };
+    });
+    console.log('   rail labels truncated:', JSON.stringify(cut));
+    if (cut.cut.length) throw new Error('A jobb sáv feliratai csonkítva vannak: ' + JSON.stringify(cut.cut));
+    if (cut.overflowY > 1) throw new Error('A jobb sáv tartalma nem fér el 920px magasságban: ' + cut.overflowY + 'px');
+    // Panel nyitva: az AI gomb nem aktív, a Jegyzet gomb igen.
+    await ensurePanel('notes');
+    await win.waitForTimeout(600); // a panel kicsúszó animációja után mérünk
+    const openState = await win.evaluate(() => ({ note: document.querySelector('#rightRail .panel-toggle[data-panel="notes"]').classList.contains('active'), ai: document.querySelector('#rightRail [data-rail-chat]').classList.contains('active'), body: document.body.classList.contains('panel-open') }));
+    console.log('   notes open:', JSON.stringify(openState));
+    if (!openState.note || openState.ai || !openState.body) throw new Error('A Jegyzet gomb/panel állapota rossz: ' + JSON.stringify(openState));
+    const ov = await win.evaluate(() => { const p = document.querySelector('#sidepanel').getBoundingClientRect(); const r = document.querySelector('#rightRail').getBoundingClientRect(); return { panelRight: Math.round(p.right), railLeft: Math.round(r.left) }; });
+    console.log('   panel vs rail:', JSON.stringify(ov));
+    if (ov.panelRight > ov.railLeft + 1) throw new Error('A panel rálóg a jobb sávra: ' + JSON.stringify(ov));
+    await shot('50-right-rail-notes');
+    // Az AI gombbal visszaváltunk a chathez: a panel bezárul, az AI gomb aktív lesz.
+    await win.locator('#rightRail [data-rail-chat]').click();
+    await win.waitForFunction(() => !document.querySelector('#sidepanel').classList.contains('open'), null, { timeout: 5000 });
+    await win.waitForTimeout(300);
+    const backState = await win.evaluate(() => ({ ai: document.querySelector('#rightRail [data-rail-chat]').classList.contains('active'), body: document.body.classList.contains('panel-open') }));
+    if (!backState.ai || backState.body) throw new Error('Az AI gombbal nem váltottunk vissza a chathez: ' + JSON.stringify(backState));
+    // A Jegyzet gomb a sávról nyitja a panelt.
+    await win.locator('#rightRail .panel-toggle[data-panel="notes"]').click();
+    await win.waitForFunction(() => { const v = document.querySelector('[data-panel-view="notes"]'); return v && v.classList.contains('active') && document.querySelector('#sidepanel').classList.contains('open'); }, null, { timeout: 8000 });
+    await backToChat();
+    await win.waitForTimeout(300);
+  });
+  await step('topbar: buttons do not overlap and nothing is duplicated', async () => {
+    const info = await win.evaluate(() => {
+      const right = document.querySelector('.topbar-right');
+      const items = right ? Array.from(right.children).filter((el) => el.getBoundingClientRect().width > 0) : [];
+      const boxes = items.map((el) => { const r = el.getBoundingClientRect(); return { id: el.id || el.className, l: Math.round(r.left), r: Math.round(r.right) }; });
+      const left = document.querySelector('.topbar-left');
+      const lr = left ? left.getBoundingClientRect() : null;
+      return { boxes, leftRight: lr ? Math.round(lr.right) : 0 };
+    });
+    console.log('   topbar-right boxes:', JSON.stringify(info.boxes));
+    for (let i = 1; i < info.boxes.length; i++) {
+      const a = info.boxes[i - 1], b = info.boxes[i];
+      if (b.l < a.r - 1) throw new Error(`A topbar gombjai átfedik egymást: ${a.id} (${a.r}) és ${b.id} (${b.l})`);
+    }
+    if (info.boxes.length && info.boxes[0].l < info.leftRight - 1) throw new Error('A topbar jobb oldali gombjai rálógnak a bal oldali címre.');
+    // A topbarban csak egy új beszélgetés gomb van (+ ikon), szöveges „Új beszélgetés” gomb nincs mellette.
+    const newBtns = await win.evaluate(() => Array.from(document.querySelectorAll('#topbar button')).filter((b) => /Új beszélgetés/.test(b.title || '') || /^\s*\+\s*Új\b/i.test((b.textContent || '').trim())).map((b) => b.id || b.className));
+    console.log('   topbar new-conversation buttons:', JSON.stringify(newBtns));
+    if (newBtns.length !== 1 || newBtns[0] !== 'newConvBtn') throw new Error('A topbar új beszélgetés gombjai nem egyediek: ' + JSON.stringify(newBtns));
+    // Üres beszélgetésnél a chatben ott a „+ Új beszélgetés”, de csak egy.
+    const subNew = await win.evaluate(() => Array.from(document.querySelectorAll('.conv-sub.new')).filter((b) => b.offsetParent).length);
+    console.log('   chat „+ Új beszélgetés” gombok:', subNew);
+    if (subNew > 1) throw new Error('Dupla „+ Új beszélgetés” gomb van a chatben.');
+    await shot('50b-topbar');
+  });
+  await step('file knowledge: new file, edit, save, AI tools from chat', async () => {
+    await backToChat();
+    await ensurePanel('fk');
+    await win.waitForSelector('#fkList', { timeout: 10000 });
+    await win.waitForFunction(() => { const l = document.querySelector('#fkList'); return l && !/Betöltés/.test(l.textContent || ''); }, null, { timeout: 10000 }).catch(() => {});
+    await win.locator('#fkNewBtn').click();
+    await win.waitForSelector('#promptInput', { timeout: 8000 });
+    await win.locator('#promptInput').fill('teszt-jegyzet.md');
+    await win.locator('#modalRoot [data-confirm]').click();
+    await win.waitForFunction(() => { const n = document.querySelector('#fkName'); return n && n.value === 'teszt-jegyzet.md'; }, null, { timeout: 10000 });
+    await win.waitForTimeout(400);
+    await win.locator('#fkContent').fill('Ez a Fájltudás teszt tartalma.\n\n- első pont\n- második pont');
+    await win.waitForTimeout(300);
+    await win.locator('#fkSaveBtn').click();
+    await win.waitForFunction(() => (state.fk.files || []).some((f) => f.path === 'teszt-jegyzet.md'), null, { timeout: 10000 });
+    await win.waitForTimeout(400);
+    console.log('   fk files after save:', JSON.stringify(await win.evaluate(() => (state.fk.files || []).map((f) => f.path))));
+    await win.locator('#fkSearch').fill('teszt');
+    await win.waitForFunction(() => document.querySelectorAll('#fkList .fk-item').length >= 1, null, { timeout: 8000 });
+    const listText = (await win.locator('#fkList').innerText()).replace(/\n+/g, ' | ').slice(0, 180);
+    console.log('   fk list (search "teszt"):', listText);
+    if (!/teszt-jegyzet\.md/.test(listText)) throw new Error('A Fájltudás kereső nem találta a fájlt: ' + listText);
+    await shot('51-fk-panel');
+    // Az AI ír a Fájltudásba (fk_write), majd listázza (fk_list) – TreeByte chatből.
+    await backToChat();
+    await setKind('byte');
+    await win.locator('.agent-item[data-agent-id="byte"]').click();
+    await win.waitForTimeout(400);
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(600);
+    await send('Írj egy fájlt a fájltudásba: ai-jegyzet.md');
+    await win.waitForFunction(() => (state.fk.files || []).some((f) => f.path === 'ai-jegyzet.md'), null, { timeout: 15000 });
+    console.log('   fk files after AI write:', JSON.stringify(await win.evaluate(() => (state.fk.files || []).map((f) => f.path))));
+    const lastMsg = () => win.evaluate(() => { const c = state.conversation; const ms = (c && c.messages) || []; const m = ms[ms.length - 1]; return m ? String(m.content || '') : ''; });
+    const writeReply = (await lastMsg()).replace(/\s+/g, ' ').slice(0, 220);
+    console.log('   fk_write reply:', writeReply);
+    if (!/ai-jegyzet\.md/.test(writeReply)) throw new Error('Az fk_write válasz nem említi az ai-jegyzet.md fájlt: ' + writeReply);
+    await send('Mi van a fájltudásban?');
+    const listReply = (await lastMsg()).replace(/\s+/g, ' ').slice(0, 260);
+    console.log('   fk_list reply (Byte):', listReply);
+    if (!/ai-jegyzet\.md/.test(listReply)) throw new Error('A „Mi van a fájltudásban?” válasz nem sorolja fel az ai-jegyzet.md-t: ' + listReply);
+    // Ugyanez TreeBit chatből is elérhető.
+    await setKind('bit');
+    await win.locator('.agent-item[data-agent-id="bit"]').click();
+    await win.waitForTimeout(400);
+    await win.locator('#newConvBtn').click();
+    await win.waitForTimeout(600);
+    await send('Mi van a fájltudásban?');
+    const bitReply = (await lastMsg()).replace(/\s+/g, ' ').slice(0, 260);
+    console.log('   fk_list reply (Bit):', bitReply);
+    if (!/ai-jegyzet\.md/.test(bitReply)) throw new Error('A TreeBit chat nem éri el a Fájltudást: ' + bitReply);
+    await ensurePanel('fk');
+    await win.locator('#fkSearch').fill('');
+    await win.waitForTimeout(500);
+    await win.waitForFunction(() => { const l = document.querySelector('#fkList'); return l && /ai-jegyzet\.md/.test(l.textContent || ''); }, null, { timeout: 10000 });
+    await shot('52-fk-ai-written');
+    await backToChat();
+    await win.waitForTimeout(300);
+  });
+  await step('+ File editor: type, AI targeted edit, diff, undo, save as, save with confirm, left sidebar button', async () => {
+    await backToChat();
+    await ensurePanel('editor');
+    await win.waitForSelector('#edText', { timeout: 10000 });
+    await win.waitForFunction(() => { const t = document.querySelector('#edText'); return t && !t.disabled; }, null, { timeout: 10000 });
+    const initial = 'A reggeli italom a Kávé.\nA második sor változatlan marad.\nA harmadik sor is érintetlen.';
+    const getDoc = () => win.evaluate(async () => {
+      const docs = state.editor.docs || [];
+      if (!docs.length) return null;
+      const res = await inv('editor:get', { id: docs[0].id });
+      return res && res.ok ? res.doc : null;
+    });
+    const lastMsg = () => win.evaluate(() => { const ms = (state.conversation && state.conversation.messages) || []; const m = ms[ms.length - 1]; return m ? String(m.content || '') : ''; });
+    await win.locator('#edText').fill(initial);
+    await win.waitForTimeout(800); // 320 ms debounce + IPC
+    let doc = await getDoc();
+    console.log('   editor doc after typing:', doc && doc.content.split('\n').length, 'sor |', (doc && doc.content.split('\n')[0]));
+    if (!doc || doc.content !== initial) throw new Error('A beírt szöveg nem jutott el a főfolyamat szerkesztőjébe: ' + JSON.stringify(doc && doc.content));
+    const docId = doc.id;
+    await shot('53-editor-typed');
+    // 1) AI célzott szerkesztés a chatből: csak a „Kávé” szó cserélődik „Tea”-ra.
+    await backToChat();
+    await send('A szerkesztőben cseréld ki a „Kávé” szót „Tea” szóra.');
+    doc = await getDoc();
+    const afterAi = 'A reggeli italom a Tea.\nA második sor változatlan marad.\nA harmadik sor is érintetlen.';
+    console.log('   editor doc after AI edit:', JSON.stringify(doc && doc.content));
+    if (!doc || doc.content !== afterAi) throw new Error('Az AI nem csak a kért részt módosította: ' + JSON.stringify(doc && doc.content));
+    const aiReply = (await lastMsg()).replace(/\s+/g, ' ').slice(0, 160);
+    console.log('   editor AI reply:', aiReply);
+    if (!/szerkeszt/i.test(aiReply)) throw new Error('Az AI válasza nem említi a szerkesztést: ' + aiReply);
+    // A panelen is ez látszik. Még nincs mentve: a Változások nézet a teljes tartalmat hozzáadottként mutatja.
+    await ensurePanel('editor');
+    await win.waitForFunction(() => { const t = document.querySelector('#edText'); return t && /Tea/.test(t.value || ''); }, null, { timeout: 10000 });
+    await win.locator('#edDiffBtn').click();
+    await win.waitForFunction(() => { const d = document.querySelector('#edDiff'); return d && !d.hidden && d.querySelectorAll('.ed-diff-line.add').length >= 1; }, null, { timeout: 8000 });
+    const unsavedDiff = await win.evaluate(() => ({ head: (document.querySelector('#edDiff .ed-diff-head') || {}).textContent || '', add: document.querySelectorAll('#edDiff .ed-diff-line.add').length, del: document.querySelectorAll('#edDiff .ed-diff-line.del').length }));
+    console.log('   editor diff (unsaved):', JSON.stringify(unsavedDiff));
+    if (unsavedDiff.add !== 3 || unsavedDiff.del !== 0 || !/nincs mentve/.test(unsavedDiff.head)) throw new Error('A mentetlen dokumentum változásnézete rossz: ' + JSON.stringify(unsavedDiff));
+    await win.locator('#edDiffBtn').click();
+    // 2) Visszavonás: az AI szerkesztése a felhasználó Ctrl+Z-jével visszamegy.
+    await win.locator('#edUndoBtn').click();
+    await win.waitForFunction((orig) => { const t = document.querySelector('#edText'); return t && t.value === orig; }, initial, { timeout: 10000 });
+    doc = await getDoc();
+    if (!doc || doc.content !== initial) throw new Error('A visszavonás után nem az eredeti szöveg áll vissza: ' + JSON.stringify(doc && doc.content));
+    // 3) Mentés másként: bárhová, bármilyen névvel és kiterjesztéssel.
+    const outPath = '/tmp/treeai-uitest-out/teszt-' + Date.now() + '.md';
+    await win.locator('#edSaveAsBtn').click();
+    await win.waitForSelector('#edSavePath', { timeout: 8000 });
+    await win.locator('#edSavePath').fill(outPath);
+    await win.waitForTimeout(150);
+    const typeHint = await win.locator('#edSaveType').innerText();
+    console.log('   editor save-as hint:', typeHint);
+    if (!/Markdown/.test(typeHint)) throw new Error('A mentés másként ablak nem ismeri fel a típust: ' + typeHint);
+    await win.locator('#edSaveGoBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#edSavePath'), null, { timeout: 10000 });
+    await win.waitForTimeout(600);
+    if (!fs.existsSync(outPath)) throw new Error('A fájl nem jött létre: ' + outPath);
+    if (fs.readFileSync(outPath, 'utf8') !== initial) throw new Error('A mentett fájl tartalma nem egyezik: ' + fs.readFileSync(outPath, 'utf8'));
+    doc = await getDoc();
+    console.log('   editor saved doc:', JSON.stringify(doc && { name: doc.name, path: doc.path, dirty: doc.dirty }));
+    if (!doc || doc.path !== outPath || doc.dirty) throw new Error('A szerkesztő állapota mentés után rossz: ' + JSON.stringify(doc));
+    // 4) Mentett dokumentum: egy újabb AI-szerkesztés után a Változások nézet csak a tényleges különbséget mutatja.
+    await backToChat();
+    await send('A szerkesztőben cseréld ki a „Kávé” szót „Tea” szóra.');
+    doc = await getDoc();
+    if (!doc || doc.content !== afterAi || doc.dirty !== true) throw new Error('A mentett dokumentum AI-szerkesztése után rossz az állapot: ' + JSON.stringify(doc && { c: doc.content, d: doc.dirty }));
+    await ensurePanel('editor');
+    await win.waitForFunction(() => { const t = document.querySelector('#edText'); return t && /Tea/.test(t.value || ''); }, null, { timeout: 10000 });
+    await win.locator('#edDiffBtn').click();
+    await win.waitForFunction(() => { const d = document.querySelector('#edDiff'); return d && !d.hidden && d.querySelectorAll('.ed-diff-line.add').length >= 1 && d.querySelectorAll('.ed-diff-line.del').length >= 1; }, null, { timeout: 8000 });
+    const diffInfo = await win.evaluate(() => ({
+      add: Array.from(document.querySelectorAll('#edDiff .ed-diff-line.add .ed-diff-text')).map((e) => e.textContent),
+      del: Array.from(document.querySelectorAll('#edDiff .ed-diff-line.del .ed-diff-text')).map((e) => e.textContent),
+      head: (document.querySelector('#edDiff .ed-diff-head') || {}).textContent || ''
+    }));
+    console.log('   editor diff (saved):', JSON.stringify(diffInfo));
+    if (diffInfo.add.length !== 1 || diffInfo.del.length !== 1 || diffInfo.add[0] !== 'A reggeli italom a Tea.' || diffInfo.del[0] !== 'A reggeli italom a Kávé.') {
+      throw new Error('A Változások nézet nem csak a megváltozott sort mutatja: ' + JSON.stringify(diffInfo));
+    }
+    if (/második sor|harmadik sor/.test(JSON.stringify(diffInfo))) throw new Error('A változatlan sorok is megjelentek a diffben: ' + JSON.stringify(diffInfo));
+    await shot('53b-editor-diff');
+    await win.locator('#edDiffBtn').click();
+    // 5) Mentés a saját helyére: előbb megmutatja a változásokat, és megerősítést kér.
+    await win.locator('#edSaveBtn').click();
+    await win.waitForSelector('#edConfirmSave', { timeout: 8000 });
+    const confirmInfo = await win.evaluate(() => { const m = document.querySelector('#modalRoot'); return { summary: (m.querySelector('.ed-diff-summary') || {}).textContent || '', add: m.querySelectorAll('.ed-diff-line.add').length, del: m.querySelectorAll('.ed-diff-line.del').length, sub: (m.querySelector('.modal-head') || m).textContent.slice(0, 160) }; });
+    console.log('   editor save confirm:', JSON.stringify(confirmInfo));
+    if (confirmInfo.add !== 1 || confirmInfo.del !== 1 || !/\+1 sor/.test(confirmInfo.summary)) throw new Error('A mentés előtti megerősítő ablak nem a változást mutatja: ' + JSON.stringify(confirmInfo));
+    await shot('53c-editor-save-confirm');
+    await win.locator('#edConfirmSave').click();
+    await win.waitForFunction(() => !document.querySelector('#edConfirmSave'), null, { timeout: 10000 });
+    await win.waitForTimeout(600);
+    if (fs.readFileSync(outPath, 'utf8') !== afterAi) throw new Error('A mentés után a fájl tartalma nem a módosított szöveg: ' + JSON.stringify(fs.readFileSync(outPath, 'utf8')));
+    doc = await getDoc();
+    if (!doc || doc.dirty !== false) throw new Error('A mentés után a dokumentum még módosítottnak látszik: ' + JSON.stringify(doc && { d: doc.dirty }));
+    // 6) A bal oldalsáv „+ File szerkesztő” gombja is nyitja a panelt.
+    await backToChat();
+    if (!(await win.locator('#openEditorBtn').isVisible())) throw new Error('A bal oldalsávon nincs látható „+ File szerkesztő” gomb.');
+    await win.locator('#openEditorBtn').click();
+    await win.waitForFunction(() => { const v = document.querySelector('[data-panel-view="editor"]'); return v && v.classList.contains('active') && document.querySelector('#sidepanel').classList.contains('open'); }, null, { timeout: 8000 });
+    await win.waitForTimeout(500);
+    const headTxt = (await win.locator('#panelHeader').innerText().catch(() => '')) || '';
+    console.log('   editor panel title:', headTxt.replace(/\n+/g, ' | ').slice(0, 100));
+    if (!/Szerkesztő \(\+ File\)/.test(headTxt)) throw new Error('A szerkesztő panel fejléce rossz: ' + headTxt);
+    await shot('53d-editor-saved');
+    await backToChat();
+    await win.waitForTimeout(300);
+  });
+  await step('conversation search: one search, scoped to the active kind tab', async () => {
+    const search = async (q) => {
+      await win.locator('#sidebarSearch').fill(q);
+      await win.waitForTimeout(650);
+    };
+    // Régi, törölt keresők ne legyenek a felületen.
+    for (const gone of ['#convSearch', '#convResults', '#agentSearch', '#newAgentInline']) {
+      if (await win.locator(gone).count()) throw new Error('Régi kereső/gomb maradt a felületen: ' + gone);
+    }
+    // TreeBit beszélgetés két egyedi szóval: az egyik a címbe, a másik csak üzenetbe kerül.
+    await backToChat();
+    await setKind('bit');
+    await win.locator('.agent-item[data-agent-id="bit"]').click();
+    await win.waitForTimeout(500);
+    await send('Almafa projekt ötlet');
+    await send('Koboldfa mese vázlat');
+    console.log('   bit conversations:', JSON.stringify(await win.evaluate(() => state.conversations.map((c) => c.title || ''))).slice(0, 200));
+    if (await win.locator('#groupsSection').isVisible()) throw new Error('A Csapatok szekció látszik a TreeBit fülön.');
+    await search('almafa');
+    const bitHits = await win.locator('#searchResults .conv-hit').count();
+    const bitText = (await win.locator('#searchResults').innerText()).replace(/\n+/g, ' | ').slice(0, 180);
+    console.log('   bit search "almafa":', bitHits, 'találat |', bitText);
+    if (!bitHits) throw new Error('A TreeBit fülön nincs találat a TreeBit beszélgetésre.');
+    if (!(await win.locator('#sidebarLists').isHidden())) throw new Error('Keresés közben a lista nem rejtőzött el.');
+    await search('koboldfa');
+    const msgHits = await win.locator('#searchResults .conv-hit').count();
+    console.log('   bit search "koboldfa" (üzenet):', msgHits, 'találat |', (await win.locator('#searchResults').innerText()).replace(/\n+/g, ' | ').slice(0, 180));
+    if (!msgHits) throw new Error('Az üzenet-keresés nem talált rá a kérdésre.');
+    await search('zzzz-nincs-ilyen-123');
+    if (!/Nincs találat/.test(await win.locator('#searchResults').innerText())) throw new Error('Hiányzó „Nincs találat” üzenet.');
+    await search('Byte');
+    if (await win.locator('#searchResults .agent-hit').count()) throw new Error('A TreeBit fülön TreeByte ügynök-találat jelent meg.');
+    // Találatra kattintva a kereső kiürül, és a beszélgetés megnyílik.
+    await search('almafa');
+    await win.locator('#searchResults .conv-hit').first().click();
+    await win.waitForTimeout(800);
+    if ((await win.locator('#sidebarSearch').inputValue()) !== '') throw new Error('Keresés után a mező nem ürült ki.');
+    if (await win.locator('#searchResults').isVisible()) throw new Error('Találat kiválasztása után a találati lista nem tűnt el.');
+    console.log('   opened from hit:', (await win.locator('#topbar').innerText()).replace(/\n+/g, ' | ').slice(0, 120));
+    // TreeByte fül: a TreeBit beszélgetésre nincs találat, a Csapatok látszanak, a TreeByte találat megjelenik.
+    await setKind('byte');
+    if (!(await win.locator('#groupsSection').isVisible())) throw new Error('A Csapatok szekció nem látszik a TreeByte fülön.');
+    await search('almafa');
+    if (await win.locator('#searchResults .conv-hit').count()) throw new Error('A TreeByte fülön TreeBit beszélgetés-találat jelent meg.');
+    if (!/Nincs találat/.test(await win.locator('#searchResults').innerText())) throw new Error('A TreeByte fülön hiányzik a „Nincs találat” üzenet.');
+    await search('Készíts egy fájlt');
+    const byteHits = await win.locator('#searchResults .conv-hit').count();
+    const byteText = (await win.locator('#searchResults').innerText()).replace(/\n+/g, ' | ').slice(0, 180);
+    console.log('   byte search "Készíts egy fájlt":', byteHits, 'találat |', byteText);
+    if (!byteHits) throw new Error('A TreeByte fülön nincs találat a TreeByte beszélgetésre.');
+    if (/· Bit\b/.test(byteText)) throw new Error('TreeBit találat keveredett a TreeByte fülre: ' + byteText);
+    await search('Byte');
+    if (!(await win.locator('#searchResults .agent-hit').count())) throw new Error('A TreeByte fülön nincs TreeByte ügynök-találat.');
+    await shot('33-conv-search');
+    await search('');
+    if (!(await win.locator('#searchResults').isHidden())) throw new Error('Üres keresésnél a találati lista nem tűnt el.');
+    if (!(await win.locator('#sidebarLists').isVisible())) throw new Error('Üres keresésnél a lista nem tért vissza.');
+    await win.locator('#composerInput').fill('Ez egy próba szöveg a token becsléshez.');
+    await win.waitForTimeout(250);
+    const est = await win.locator('#tokenEst').innerText();
+    if (!/≈\s*\d+\s*token/.test(est)) throw new Error('Nincs token-becslés: ' + est);
+    console.log('   token estimate:', est);
+    await win.locator('#composerInput').fill('');
+    await win.waitForTimeout(200);
+  });
+  let qw = null;
+  let petWin = null;
+  await step('treeai bot: settings switch shows desktop pet', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="bot"]').click();
+    await win.waitForSelector('#botEnabled');
+    await win.waitForTimeout(400);
+    await shot('34-bot-settings');
+    const petP = app.waitForEvent('window', { timeout: 20000 });
+    // A kapcsoló egy stílusozott switch: a rejtett checkbox-ot kattintjuk programozottan.
+    await win.locator('#botEnabled').evaluate((el) => el.click());
+    const pet = await petP;
+    petWin = pet;
+    await pet.waitForSelector('#pet', { timeout: 15000 });
+    await pet.waitForTimeout(900);
+    const ptitle = await pet.title();
+    const enabled = await win.evaluate(() => !!(state.settings.bot && state.settings.bot.enabled));
+    console.log('   pet window:', JSON.stringify(ptitle), '| file:', pet.url().split('/').pop(), '| settings.bot.enabled:', enabled);
+    if (!/TreeAI Bot/.test(ptitle)) throw new Error('A kisállat ablak címe: ' + ptitle);
+    if (!enabled) throw new Error('A beállításban a TreeAI Bot nem kapcsolt be.');
+    await pet.screenshot({ path: 'artifacts/35-treeai-bot.png' }).catch(() => {});
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('quick chat: ctrl+shift+space opens the redesigned Quick Chat', async () => {
+    const qP = app.waitForEvent('window', { timeout: 15000 });
+    await win.locator('#composerInput').focus();
+    await win.keyboard.press('Control+Shift+Space');
+    qw = await qP;
+    await qw.waitForSelector('#qcInput', { timeout: 15000 });
+    await qw.waitForTimeout(900);
+    const groups = await qw.locator('#qcAgent optgroup').evaluateAll((els) => els.map((g) => g.label));
+    const nAg = await qw.locator('#qcAgent option').count();
+    console.log('   quick chat agents:', nAg, '| groups:', groups.join(', '), '| empty title:', await qw.locator('.qc-empty-title').innerText().catch(() => ''));
+    if (nAg < 2) throw new Error('A Quick Chatben nincsenek ügynökök.');
+    if (!groups.includes('TreeBit') || !groups.includes('TreeByte')) throw new Error('Az ügynöklista nem TreeBit/TreeByte csoportos: ' + groups.join(', '));
+    await qw.screenshot({ path: 'artifacts/36-quick-chat.png' });
+    await qw.locator('#qcInput').fill('Készíts egy fájlt a gyorskérdésből!');
+    await qw.waitForTimeout(200);
+    await qw.locator('#qcInput').press('Enter');
+    await qw.waitForFunction(() => {
+      const b = [...document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble')].filter((x) => !x.closest('.qc-stream') && !x.closest('.qc-thinking'));
+      return b.some((x) => (x.textContent || '').trim().length > 15) && !document.querySelector('#qcSend.stop');
+    }, null, { timeout: 30000 });
+    await qw.waitForTimeout(600);
+    const msgs = await qw.locator('#qcMsgs .qc-msg, #qcMsgs .qc-tool').evaluateAll((els) => els.map((e) => (e.className.includes('qc-user') ? 'U: ' : e.className.includes('qc-tool') ? 'T: ' : 'B: ') + (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 64)));
+    console.log('   quick chat transcript:', msgs.join(' || ').slice(0, 420));
+    if (!msgs.some((t) => /^(B: )/.test(t) && t.length > 20)) throw new Error('A Quick Chatben nem érkezett meg a demó válasz.');
+    await qw.screenshot({ path: 'artifacts/37-quick-answer.png' });
+    const st = await win.evaluate(() => window.treeai.invoke('quick:status'));
+    console.log('   quick window visible:', st && st.visible, '| shortcut registered:', st && st.shortcut);
+  });
+  await step('quick chat: switch to TreeByte and drop a file as attachment', async () => {
+    const list = await qw.locator('#qcAgent option').evaluateAll((els) => els.map((o) => ({ id: o.value, group: o.parentElement.label, label: o.textContent })));
+    const byte = list.find((o) => o.group === 'TreeByte');
+    if (!byte) throw new Error('Nincs TreeByte a Quick Chat ügynöklistájában.');
+    await qw.locator('#qcAgent').selectOption(byte.id);
+    await qw.waitForTimeout(900);
+    const qstate = await win.evaluate(() => window.treeai.invoke('quick:init').then((r) => r.state));
+    const convText = await qw.locator('#qcConv').evaluate((s) => s.selectedOptions[0].textContent);
+    console.log('   switched to:', byte.label.trim(), '| quick state agent ok:', qstate.agentId === byte.id, '| conv:', convText);
+    if (qstate.agentId !== byte.id) throw new Error('A főfolyamat Quick Chat állapota nem követte az ügynökváltást.');
+    const dropPath = '/tmp/treeai-uitest-drop.txt';
+    fs.writeFileSync(dropPath, 'TreeAI Bot teszt melléklet\n');
+    const res = await win.evaluate((p) => window.treeai.invoke('pet:drop', { paths: [p] }), dropPath);
+    if (!res || !res.ok) throw new Error('pet:drop hiba: ' + JSON.stringify(res));
+    await qw.waitForSelector('#qcAtts .qc-chip', { timeout: 8000 });
+    console.log('   dropped attachment:', (await qw.locator('#qcAtts .qc-chip').first().innerText()).replace(/\s+/g, ' '));
+    await qw.screenshot({ path: 'artifacts/38-quick-attachment.png' });
+    await qw.locator('#qcInput').fill('Foglald össze, mi van ebben a fájlban!');
+    await qw.waitForTimeout(200);
+    await qw.locator('#qcInput').press('Enter');
+    await qw.waitForFunction(() => {
+      const b = [...document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble')].filter((x) => !x.closest('.qc-stream') && !x.closest('.qc-thinking'));
+      return !!document.querySelector('#qcMsgs .qc-user .qc-matts .qc-chip') && b.some((x) => (x.textContent || '').trim().length > 10) && !document.querySelector('#qcSend.stop');
+    }, null, { timeout: 30000 });
+    await qw.waitForTimeout(500);
+    const sentAtt = await qw.locator('#qcMsgs .qc-user .qc-matts .qc-chip').first().innerText();
+    console.log('   sent with attachment:', sentAtt.replace(/\s+/g, ' '), '| composer chips hidden:', await qw.locator('#qcAtts').isHidden());
+    await qw.screenshot({ path: 'artifacts/39-quick-attachment-sent.png' });
+  });
+  await step('quick chat: maximize opens the same conversation in the main window', async () => {
+    const qTitle = await qw.locator('#qcConv').evaluate((s) => s.selectedOptions[0].textContent);
+    console.log('   quick chat conversation title:', qTitle);
+    await qw.locator('#qcMax').click();
+    await win.waitForFunction((t) => {
+      const sel = document.querySelector('#convSelect');
+      const cur = sel && sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent || '' : '';
+      return cur === t && document.querySelectorAll('#chatScroll .msg').length >= 2;
+    }, qTitle, { timeout: 20000 });
+    await win.waitForTimeout(900);
+    const title = await win.locator('#convSelect').evaluate((s) => s.selectedOptions[0].textContent);
+    const qst = await win.evaluate(() => window.treeai.invoke('quick:status'));
+    console.log('   main window conversation:', title, '| messages:', await win.locator('#chatScroll .msg').count(), '| quick visible:', qst && qst.visible, '| attachment visible:', /treeai-uitest-drop/.test(await win.locator('#chatScroll').innerText()));
+    if (qst && qst.visible) throw new Error('Nagyítás után a Quick Chat ablaka nem rejtődött el.');
+    await shot('40-quick-maximized');
+  });
+  await step('mcp catalog: search and add a server', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="mcp"]').click();
+    await win.waitForSelector('#mcpCatalog', { timeout: 15000 });
+    await win.waitForFunction(() => { const c = document.querySelector('#catCount'); return c && /\d/.test(c.textContent || ''); }, null, { timeout: 15000 });
+    console.log('   catalog:', await win.locator('#catCount').innerText(), '|', (await win.locator('#catNote').innerText()).replace(/\s+/g, ' ').slice(0, 170));
+    await win.locator('#mcpCatalog').scrollIntoViewIfNeeded();
+    await win.locator('#mcpCatSearch').fill('Lépésenkénti');
+    await win.waitForSelector('.cat-card[data-cat-id="manual/sequential-thinking"]', { timeout: 10000 });
+    await win.waitForTimeout(300);
+    await win.locator('[data-cat-add="manual/sequential-thinking"]').click();
+    await win.waitForFunction(() => state.mcp && state.mcp.servers && state.mcp.servers.some((s) => s.catalogId === 'manual/sequential-thinking'), null, { timeout: 30000 });
+    const connected = await win.waitForFunction(() => {
+      const s = (state.mcp && state.mcp.servers || []).find((x) => x.catalogId === 'manual/sequential-thinking');
+      return s && s.status === 'connected' ? s : null;
+    }, null, { timeout: 60000 }).then((h) => h.jsonValue()).catch(() => null);
+    const srv = connected || await win.evaluate(() => { const s = state.mcp.servers.find((x) => x.catalogId === 'manual/sequential-thinking'); return s ? { name: s.name, status: s.status, error: s.error } : null; });
+    console.log('   added server:', JSON.stringify({ name: srv && srv.name, status: srv && srv.status, tools: srv && srv.tools ? srv.tools.length : 0, error: srv && srv.error || '' }));
+    await win.locator('#mcpCatSearch').fill('');
+    await win.waitForTimeout(800);
+    await win.locator('#mcpCatalog').scrollIntoViewIfNeeded();
+    await win.waitForTimeout(200);
+    await shot('41-mcp-catalog');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('channels panel: webhook add, test, delete', async () => {
+    await ensurePanel('channels');
+    await win.waitForSelector('#chList', { timeout: 10000 });
+    await win.waitForTimeout(400);
+    console.log('   channels empty state:', await win.locator('#chList .ch-empty').count(), '| quick tiles:', (await win.locator('#chList .ch-tile-name').allTextContents()).join(', '));
+    await shot('42-channels-empty');
+    await win.locator('#chNewBtn').click();
+    await win.waitForSelector('#chType');
+    await win.locator('#chType').selectOption('webhook');
+    await win.waitForTimeout(300);
+    await win.locator('#chName').fill('Teszt webhook');
+    await win.locator('#chSaveBtn').click();
+    await win.waitForSelector('.ch-card', { timeout: 10000 });
+    await win.waitForTimeout(700);
+    const url = await win.locator('.ch-card .ch-url').first().innerText();
+    console.log('   channel card:', (await win.locator('.ch-card .ch-name').first().innerText()).replace(/\s+/g, ' '), '| url:', url);
+    if (!/\/webhook\//.test(url)) throw new Error('A webhook URL hiányzik: ' + url);
+    await win.locator('.ch-card [data-ch-test]').first().click();
+    await win.waitForFunction(() => { const o = document.querySelector('.ch-card .ch-test-out.ok'); return o && (o.textContent || '').trim().length > 0; }, null, { timeout: 15000 });
+    console.log('   channel test:', await win.locator('.ch-card .ch-test-out').first().innerText());
+    await win.waitForTimeout(300);
+    await shot('43-channels');
+    await win.locator('.ch-card [data-ch-del]').first().click();
+    await win.waitForSelector('#modalRoot [data-confirm]', { timeout: 8000 });
+    await win.locator('#modalRoot [data-confirm]').click();
+    await win.waitForFunction(() => document.querySelectorAll('.ch-card').length === 0, null, { timeout: 8000 });
+    console.log('   after delete: cards', await win.locator('.ch-card').count(), '| empty state back:', await win.locator('#chList .ch-empty').count());
+  });
+  await step('account tab: built-in Firebase and Google, check, override', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="account"]').click();
+    await win.waitForSelector('#accBox', { timeout: 10000 });
+    const acc = await win.evaluate(() => state.account || {});
+    console.log('   built-in account:', JSON.stringify({ configured: acc.configured, projectId: acc.projectId, authDomain: acc.authDomain, builtin: acc.builtin, googleEnabled: acc.googleEnabled, googleReady: acc.googleReady, googleBuiltin: acc.googleBuiltin }));
+    if (acc.configured !== true) throw new Error('A fiók nincs beépített Firebase-sel konfigurálva.');
+    if (acc.projectId !== 'treeai-app' || acc.authDomain !== 'treeai-app.firebaseapp.com') throw new Error('A beépített Firebase projekt nem treeai-app: ' + JSON.stringify({ projectId: acc.projectId, authDomain: acc.authDomain }));
+    if (acc.builtin !== true) throw new Error('A beépített Firebase jelző nem igaz.');
+    if (acc.googleEnabled !== true) throw new Error('A Google-bejelentkezés nem engedélyezett.');
+    const fields = await win.evaluate(() => ({ apiKey: document.querySelector('#accApiKey').value, projectId: document.querySelector('#accProjectId').value, clientId: document.querySelector('#accGoogleClientId').value, hasSecret: !!document.querySelector('#accGoogleSecret').value, noSecretNote: !!document.querySelector('#accGoogleNoSecret'), googleBtnDisabled: !!(document.querySelector('#accGoogle') || {}).disabled }));
+    console.log('   prefilled fields:', JSON.stringify({ apiKey: fields.apiKey ? fields.apiKey.slice(0, 6) + '…' : '', projectId: fields.projectId, clientId: fields.clientId.slice(0, 24) + '…', hasSecret: fields.hasSecret, noSecretNote: fields.noSecretNote, googleBtnDisabled: fields.googleBtnDisabled }));
+    if (!fields.apiKey || fields.projectId !== 'treeai-app') throw new Error('A Beállítások Fiók fül mezői nincsenek kitöltve a beépített Firebase értékekkel.');
+    if (!/^664392221558-.*\.apps\.googleusercontent\.com$/.test(fields.clientId)) throw new Error('A Google OAuth kliens-azonosító mező nem a beépített klienst mutatja: ' + fields.clientId.slice(0, 30));
+    // A kliens-titok a forrásban nincs benne: vagy bekerült a buildbe / be van állítva (.env, környezeti változó),
+    // vagy hiányzik – utóbbkor az appnak érthetően jeleznie kell, hogy mi hiányzik, és a többi funkció megy.
+    if (acc.googleReady) {
+      if (!fields.hasSecret) throw new Error('A Google OAuth kliens titka nincs kitöltve, pedig a Google-bejelentkezés kész (googleReady).');
+      if (fields.noSecretNote || fields.googleBtnDisabled) throw new Error('Kész Google-bejelentkezésnél nem lehet hiányzó-titok figyelmeztetés vagy letiltott gomb.');
+    } else {
+      if (!fields.noSecretNote) throw new Error('Hiányzó kliens-titoknál nincs figyelmeztetés a Google kliens-titokról (GOOGLE_CLIENT_SECRET).');
+      if (!fields.googleBtnDisabled) throw new Error('Hiányzó kliens-titoknál a „Folytatás Google-fiókkal” gomb legyen letiltva.');
+    }
+    const boxText = (await win.locator('#accBox').innerText()).replace(/\s+/g, ' ');
+    console.log('   account box (before):', boxText.slice(0, 220));
+    if (!/treeai-app|beépített/i.test(boxText)) throw new Error('A fiók doboz nem említi a beépített projektet: ' + boxText.slice(0, 160));
+    if (!/Beépített treeai-app projekt/.test(await win.locator('#settingsPanel').innerText())) throw new Error('Hiányzik a „Beépített treeai-app projekt” jelző.');
+    if (!(await win.locator('#accGoogle').isVisible())) throw new Error('Hiányzik a „Folytatás Google-fiókkal” gomb.');
+    await shot('44-account-builtin');
+    // Kapcsolat ellenőrzése: valós hálózat, a Firebase projekt Authentication állapotától függő üzenettel.
+    await win.locator('#accCheck').click();
+    await win.waitForFunction(() => {
+      const m = document.querySelector('#accCheckMsg');
+      const t = (m && m.textContent) || '';
+      return t.trim().length > 0 && !/Kapcsolat ellenőrzése a Firebase felé/.test(t);
+    }, null, { timeout: 45000 }).catch(() => {});
+    const checkMsg = (await win.locator('#accCheckMsg').innerText()).replace(/\s+/g, ' ');
+    console.log('   account check:', checkMsg.slice(0, 300));
+    if (!checkMsg || /Kapcsolat ellenőrzése a Firebase felé/.test(checkMsg)) throw new Error('A Kapcsolat ellenőrzése nem adott eredményt: ' + checkMsg);
+    await shot('44-account-check');
+    // Felülírás saját Firebase adatokkal: a Beállításokban továbbra is megadható.
+    await win.locator('#accApiKey').fill('teszt-kulcs');
+    await win.locator('#accAuthDomain').fill('teszt-projekt.firebaseapp.com');
+    await win.locator('#accProjectId').fill('teszt-projekt');
+    await win.locator('#accSaveCfg').click();
+    await win.waitForFunction(() => { const a = state.settings.account || {}; return a.apiKey === 'teszt-kulcs' && a.projectId === 'teszt-projekt'; }, null, { timeout: 8000 });
+    await win.waitForTimeout(500);
+    const msg = (await win.locator('#accMsg').innerText()).replace(/\s+/g, ' ');
+    console.log('   account save:', msg, '| configured:', await win.evaluate(() => !!(state.account && state.account.configured)), '| box:', (await win.locator('#accBox').innerText()).replace(/\s+/g, ' ').slice(0, 100));
+    if (!/mentve|bejelentkezhetsz/i.test(msg)) throw new Error('Nincs mentés visszajelzés: ' + msg);
+    await shot('44-account');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('mcp catalog: real readiness states and filter', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="mcp"]').click();
+    await win.waitForSelector('#mcpCatState', { timeout: 10000 });
+    await win.waitForFunction(() => { const c = document.querySelector('#catCount'); return c && /\d/.test(c.textContent || ''); }, null, { timeout: 15000 });
+    const opts = await win.locator('#mcpCatState option').evaluateAll((els) => els.map((o) => ({ v: o.value, t: o.textContent })));
+    console.log('   readiness filter:', opts.map((o) => `${o.v || 'mind'}=${o.t}`).join(' | '));
+    const note = (await win.locator('#catNote').innerText()).replace(/\s+/g, ' ');
+    console.log('   catalog note:', note.slice(0, 260));
+    if (!/kész/i.test(note) || !/nem ellenőrzött/i.test(note)) throw new Error('A katalógus megjegyzése nem tartalmazza a valós állapotokat.');
+    if (opts.length < 6) throw new Error('Hiányos állapotszűrő: ' + opts.length + ' opció');
+    await win.locator('#mcpCatState').selectOption('ready');
+    await win.waitForFunction(() => {
+      const cards = [...document.querySelectorAll('#catList .cat-card')];
+      return cards.length > 0 && cards.every((c) => c.querySelector('.cat-badge.state.ok'));
+    }, null, { timeout: 15000 });
+    const readyIds = await win.locator('#catList .cat-card').evaluateAll((els) => els.map((e) => e.dataset.catId));
+    console.log('   ready only:', readyIds.length, '->', readyIds.slice(0, 12).join(', '));
+    if (readyIds.length < 5) throw new Error('Túl kevés „Kész” bejegyzés: ' + readyIds.length);
+    await win.locator('#mcpCatalog').scrollIntoViewIfNeeded();
+    await win.waitForTimeout(300);
+    await shot('45-mcp-ready');
+    await win.locator('#mcpCatState').selectOption('');
+    await win.waitForTimeout(700);
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('settings data tab: OCR and speech sections save', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="data"]').click();
+    await win.waitForSelector('#textToolsSection', { timeout: 10000 });
+    await win.locator('#textToolsSection').scrollIntoViewIfNeeded();
+    const langs = await win.locator('#textToolsSection [data-ocr-lang]').count();
+    console.log('   ocr languages offered:', langs, '| pick button:', await win.locator('#setOcrPick').count(), '| stt model:', await win.locator('#setSttModel').inputValue());
+    if (langs < 8) throw new Error('Túl kevés OCR nyelv: ' + langs);
+    await win.locator('#setOcrPages').fill('6');
+    await win.locator('#setOcrSave').click();
+    await win.waitForFunction(() => state.settings && state.settings.ocr && Number(state.settings.ocr.maxPages) === 6, null, { timeout: 8000 });
+    await win.locator('#setTtsRate').fill('1.3');
+    await win.locator('#setSpeechSave').click();
+    await win.waitForFunction(() => state.settings && state.settings.speech && Math.abs(Number(state.settings.speech.ttsRate) - 1.3) < 0.01, null, { timeout: 8000 });
+    const stt = await win.evaluate(() => window.treeai.invoke('ocr:status'));
+    console.log('   ocr status:', JSON.stringify({ engine: stt.engine, languages: stt.languages, maxPages: stt.maxPages, langs: (stt.langs || []).length }));
+    if (!stt || !stt.ok || !Array.isArray(stt.langs) || stt.langs.length < 8) throw new Error('Az ocr:status válasza hiányos.');
+    await shot('46-ocr-speech');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('settings about tab: update section', async () => {
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    await win.locator('[data-settings-tab="about"]').click();
+    await win.waitForSelector('#updBox', { timeout: 10000 });
+    await win.locator('#updBox').scrollIntoViewIfNeeded();
+    await win.waitForTimeout(500);
+    const before = (await win.locator('#updStateText').innerText()).replace(/\s+/g, ' ');
+    console.log('   update box:', before, '| check button:', await win.locator('#updCheck').count(), '| feed input:', await win.locator('#updFeed').count());
+    if (!(await win.locator('#updCheck').count())) throw new Error('Nincs „Frissítés keresése” gomb.');
+    await win.locator('#updCheck').click();
+    await win.waitForTimeout(1200);
+    const after = (await win.locator('#updStateText').innerText()).replace(/\s+/g, ' ');
+    const ust = await win.evaluate(() => window.treeai.invoke('update:status'));
+    console.log('   update state after check:', after, '| ipc state:', ust && ust.state, '| packaged:', ust && ust.packaged);
+    if (!ust || !ust.state) throw new Error('Az update:status nem adott állapotot.');
+    await shot('47-update');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('stats panel: cards, 14-day chart, agents', async () => {
+    await ensurePanel('stats');
+    await win.waitForSelector('#stBody .st-card', { timeout: 15000 });
+    await win.waitForFunction(() => document.querySelectorAll('#stBody .st-bar-col').length >= 14, null, { timeout: 15000 });
+    const cards = await win.locator('#stBody .st-card').count();
+    const bars = await win.locator('#stBody .st-bar-col').count();
+    const head = (await win.locator('#stBody').innerText()).replace(/\s+/g, ' ').slice(0, 260);
+    console.log('   stats cards:', cards, '| bars:', bars, '| text:', head);
+    if (cards < 8) throw new Error('Túl kevés statisztika kártya: ' + cards);
+    await win.waitForTimeout(400);
+    await shot('48-stats');
+  });
+  await step('dictation and read-aloud controls', async () => {
+    const mic = await win.locator('#micBtn').count();
+    const speak = await win.locator('[data-speak-msg]').count();
+    console.log('   mic button:', mic, '| read-aloud buttons:', speak);
+    if (!mic) throw new Error('Nincs #micBtn a beviteli sávban.');
+    if (!speak) throw new Error('Nincs [data-speak-msg] gomb az asszisztens üzeneteknél.');
+    await win.locator('[data-speak-msg]').last().scrollIntoViewIfNeeded();
+    await win.locator('[data-speak-msg]').last().click();
+    await win.waitForTimeout(700);
+    const speaking = await win.locator('[data-speak-msg].speaking').count();
+    await win.locator('[data-speak-msg]').last().click().catch(() => {});
+    await win.waitForTimeout(400);
+    console.log('   speaking class while active:', speaking, '| after stop:', await win.locator('[data-speak-msg].speaking').count());
+    const petchat = app.windows().find((w) => w.url().includes('petchat'));
+    if (petchat) console.log('   quick chat mic button:', await petchat.locator('#qcMic').count());
+  });
+  await step('channels: Messenger local test without a Meta app', async () => {
+    await ensurePanel('channels');
+    await win.waitForSelector('#chList', { timeout: 10000 });
+    const added = await win.evaluate(() => window.treeai.invoke('channels:add', { type: 'messenger', name: 'Teszt Messenger', config: {} }));
+    if (!added || !added.ok) throw new Error('Nem sikerült a Messenger csatorna: ' + JSON.stringify(added));
+    const id = added.channel.id;
+    await win.waitForSelector('.ch-card', { timeout: 10000 });
+    await win.waitForTimeout(600);
+    const card = (await win.locator('.ch-card').first().innerText()).replace(/\s+/g, ' ').slice(0, 200);
+    console.log('   messenger card:', card);
+    const simBtn = win.locator('.ch-card [data-ch-sim]').first();
+    if (!(await simBtn.count())) throw new Error('Nincs „Helyi teszt” gomb a csatornakártyán.');
+    await simBtn.scrollIntoViewIfNeeded();
+    await simBtn.click();
+    await win.waitForSelector('.ch-card .ch-sim', { timeout: 10000 });
+    await win.waitForFunction(() => {
+      const o = document.querySelector('.ch-card .ch-sim .ch-sim-head');
+      return o && (o.classList.contains('ok') || o.classList.contains('err'));
+    }, null, { timeout: 60000 }).catch(async (e) => { console.log('   sim output so far:', (await win.locator('.ch-card .ch-sim').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400)); throw e; });
+    const sim = (await win.locator('.ch-card .ch-sim').first().innerText()).replace(/\s+/g, ' ').slice(0, 320);
+    console.log('   messenger local test:', sim);
+    if (!/sikeres|Helyi teszt/i.test(sim)) throw new Error('A helyi teszt nem adott értékelhető eredményt: ' + sim);
+    await win.waitForTimeout(300);
+    await shot('49-channels-sim');
+    await win.evaluate((cid) => window.treeai.invoke('channels:delete', cid), id);
+    await win.waitForFunction(() => document.querySelectorAll('.ch-card').length === 0, null, { timeout: 8000 });
+    console.log('   after cleanup: cards', await win.locator('.ch-card').count());
+  });
+  // ---- 7. kör: több üzenet egymás után, lépéskártyák nézetei, fájlok a chatben, Quick Chat ----
+  await step('chat: several messages in a row (send_message)', async () => {
+    await setKind('byte');
+    await backToChat();
+    await win.locator('.agent-item[data-agent-id="byte"]').click();
+    await win.waitForTimeout(300);
+    const before = await win.locator('.msg.assistant:not(.activity-msg)').count();
+    await send('Írj több üzenetben!');
+    const after = await win.locator('.msg.assistant:not(.activity-msg)').count();
+    const added = after - before;
+    console.log('   assistant bubbles added:', added);
+    if (added < 3) throw new Error('Nem érkezett legalább 3 üzenet egymás után (kapott: ' + added + ').');
+    const last3 = await win.locator('.msg.assistant:not(.activity-msg) .msg-bubble').evaluateAll((els) => els.slice(-3).map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 70)));
+    console.log('   last bubbles:', last3.join(' || '));
+    await shot('54a-multi-message');
+  });
+  await step('chat: step card opens the File knowledge view', async () => {
+    await send('Írj egy fájlt a fájltudásba: terv7.md');
+    await win.waitForSelector('.activity[data-tool="fk_write"]', { timeout: 15000 });
+    const card = win.locator('.activity[data-tool="fk_write"]').last();
+    const info = await card.evaluate((el) => ({
+      view: el.dataset.view, label: (el.querySelector('.activity-label') || {}).textContent || '',
+      detail: (el.querySelector('.activity-detail') || {}).textContent || '', hasOpen: !!el.querySelector('[data-activity-open]'),
+      status: el.className.replace(/\s+/g, ' ')
+    }));
+    console.log('   fk_write card:', JSON.stringify(info));
+    if (info.view !== 'fk') throw new Error('A kártya nézete nem fk: ' + info.view);
+    if (!info.hasOpen) throw new Error('Nincs Megnyitás gomb a kártyán.');
+    await backToChat();
+    await card.locator('[data-activity-open]').click();
+    await win.waitForFunction(() => state.panel && state.panel.open && state.panel.tab === 'fk', null, { timeout: 8000 });
+    await win.waitForTimeout(600);
+    const sel = await win.evaluate(() => (typeof fkUI === 'function' ? (fkUI().selected || '') : ''));
+    console.log('   panel tab:', await win.evaluate(() => state.panel.tab), '| selected fk file:', sel);
+    await shot('54b-card-opens-fk');
+    await backToChat();
+  });
+  await step('chat: editor step card and the edited document in the chat', async () => {
+    const r = await win.evaluate(() => window.treeai.invoke('editor:create', { name: 'uitest7.txt', content: 'régi szöveg a sorban\nmásodik sor' }));
+    console.log('   editor doc created:', !!(r && r.ok), (r && r.doc && r.doc.id) || '');
+    await send('A szerkesztőben cseréld a „régi” szót „új” szóra');
+    await win.waitForSelector('.activity[data-tool="editor_edit"]', { timeout: 15000 });
+    const card = win.locator('.activity[data-tool="editor_edit"]').last();
+    const info = await card.evaluate((el) => ({
+      view: el.dataset.view, hasOpen: !!el.querySelector('[data-activity-open]'), status: el.className.replace(/\s+/g, ' ')
+    }));
+    console.log('   editor_edit card:', JSON.stringify(info));
+    if (info.view !== 'editor') throw new Error('A kártya nézete nem editor: ' + info.view);
+    const fcard = win.locator('.chat-file').last();
+    const fname = (await fcard.locator('.chat-file-name').innerText().catch(() => '')).trim();
+    const fsub = (await fcard.locator('.chat-file-sub').innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+    console.log('   chat file card:', fname, '|', fsub);
+    if (fname !== 'uitest7.txt') throw new Error('A chatben nem a szerkesztett dokumentum kártyája jelenik meg: ' + fname);
+    await backToChat();
+    await card.locator('[data-activity-open]').click();
+    await win.waitForFunction(() => state.panel && state.panel.open && state.panel.tab === 'editor', null, { timeout: 8000 });
+    const edOk = await win.waitForFunction(() => { const t = document.querySelector('#edText'); return !!(t && (t.value || '').startsWith('új szöveg a sorban')); }, null, { timeout: 10000 }).then(() => true).catch(() => false);
+    const edVal = await win.evaluate(() => { const t = document.querySelector('#edText'); return t ? t.value : ''; });
+    console.log('   editor panel shows the edit:', edOk, '|', JSON.stringify(edVal.slice(0, 60)));
+    if (!edOk) throw new Error('A megnyitott szerkesztőben nem a módosított szöveg látszik: ' + JSON.stringify(edVal.slice(0, 80)));
+    await shot('54c-editor-card-open');
+    await backToChat();
+  });
+  await step('chat: file card in the chat opens the file', async () => {
+    await send('Készíts egy fájlt!');
+    await win.waitForSelector('.chat-file', { timeout: 15000 });
+    const card = win.locator('.chat-file').last();
+    const info = await card.evaluate((el) => ({
+      name: (el.querySelector('.chat-file-name') || {}).textContent || '', sub: (el.querySelector('.chat-file-sub') || {}).textContent || '',
+      open: !!el.querySelector('[data-file-open]'), save: !!el.querySelector('[data-file-save]'), reveal: !!el.querySelector('[data-file-reveal]')
+    }));
+    console.log('   chat file card:', JSON.stringify(info));
+    if (!info.open || !info.save || !info.reveal) throw new Error('A fájlkártyán hiányzik egy gomb (Megnyitás / Mentés / Mappa).');
+    await backToChat();
+    await card.locator('[data-file-open]').click();
+    await win.waitForFunction(() => state.panel && state.panel.open && state.panel.tab === 'files', null, { timeout: 8000 });
+    await win.waitForTimeout(700);
+    const pv = await win.locator('.files-preview-title').innerText().catch(() => '');
+    console.log('   files panel preview:', pv);
+    if (!pv.includes('udvozlo.md')) throw new Error('A Fájlok panel nem a chatbeli fájlt nyitotta meg: ' + pv);
+    await shot('54d-chat-file-open');
+    await backToChat();
+  });
+  await step('chat: run_shell card shows the command and its output', async () => {
+    // Egy korábbi lépésből már lehet kész parancskártya, ezért az újak számát figyeljük.
+    const doneBefore = await win.locator('.activity[data-tool="run_shell"].done').count();
+    await win.locator('#composerInput').fill('Futtass egy parancsot!');
+    await win.locator('#sendBtn').click();
+    let approved = false;
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      if (await win.locator('#apprAllow').isVisible().catch(() => false)) { await win.locator('#apprAllow').click(); approved = true; break; }
+      const doneNow = await win.locator('.activity[data-tool="run_shell"].done').count();
+      if (doneNow > doneBefore) break; // nem kért engedélyt, már le is futott
+      await win.waitForTimeout(150);
+    }
+    console.log('   approval needed:', approved);
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 25000 });
+    await win.waitForTimeout(900);
+    const doneAfter = await win.locator('.activity[data-tool="run_shell"].done').count();
+    console.log('   run_shell cards done:', doneBefore, '->', doneAfter);
+    if (doneAfter <= doneBefore) throw new Error('Nem jelent meg új, kész parancskártya.');
+    const card = win.locator('.activity[data-tool="run_shell"].done').last();
+    await card.waitFor({ timeout: 10000 });
+    const info = await card.evaluate((el) => ({
+      open: el.classList.contains('open'), cmd: (el.querySelector('.activity-cmd code') || {}).textContent || '',
+      out: (el.querySelector('pre') || {}).textContent || '', view: el.dataset.view || ''
+    }));
+    console.log('   shell card:', JSON.stringify({ open: info.open, cmd: info.cmd, out: info.out.replace(/\s+/g, ' ').trim().slice(0, 120), view: info.view }));
+    if (!info.open) throw new Error('A parancskártya nem nyitva mutatja a parancsot és a kimenetet.');
+    if (info.cmd.trim() !== 'echo Hello from TreeAI') throw new Error('A kártyán nem a futtatott parancs látszik: ' + info.cmd);
+    if (!info.out.includes('Hello from TreeAI')) throw new Error('A kártyán nincs ott a parancs kimenete.');
+    if (info.view) throw new Error('A parancskártyának nem kellene panelnézetet nyitnia: ' + info.view);
+    await shot('54e-shell-card');
+  });
+  await step('quick chat: several messages in a row', async () => {
+    // A Quick Chat a korábbi nagyítás óta rejtve lehet: ilyenkor a rejtett ablakban a requestAnimationFrame
+    // alapú várakozás nem fut, ezért megjelenítjük az ablakot (ahogy a felhasználó is a gyorsbillentyűvel tenné),
+    // és időzítéses várakozást használunk.
+    await win.evaluate(() => window.treeai.invoke('quick:show'));
+    await win.waitForTimeout(700);
+    const petw = app.windows().find((w) => !w.isClosed() && w.url().includes('petchat'));
+    if (!petw) throw new Error('A Quick Chat ablaka nincs nyitva.');
+    await petw.bringToFront().catch(() => {});
+    const countBubbles = () => petw.evaluate(() => [...document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble')]
+      .filter((x) => !x.closest('.qc-stream') && !x.closest('.qc-thinking')).length);
+    // Nyugodt állapot: nincs futás, nincs gondolkodás- vagy stream-buborék.
+    await petw.waitForFunction(() => !document.querySelector('#qcSend.stop') && !document.querySelector('#qcMsgs .qc-stream') && !document.querySelector('#qcMsgs .qc-thinking'), null, { timeout: 20000, polling: 200 });
+    const before = await countBubbles();
+    await petw.locator('#qcInput').fill('Írj több üzenetben!');
+    await petw.waitForTimeout(200);
+    await petw.locator('#qcInput').press('Enter');
+    await petw.waitForFunction((b) => {
+      const n = [...document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble')].filter((x) => !x.closest('.qc-stream') && !x.closest('.qc-thinking')).length;
+      return n >= b + 3 && !document.querySelector('#qcSend.stop');
+    }, before, { timeout: 30000, polling: 200 }).catch(async (e) => {
+      const diag = await petw.evaluate(() => ({
+        sendClass: document.querySelector('#qcSend') ? document.querySelector('#qcSend').className : '(nincs)',
+        status: (document.querySelector('#qcStatus') || {}).textContent || '',
+        bubbles: document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble').length,
+        excl: [...document.querySelectorAll('#qcMsgs .qc-msg.qc-bot .qc-abubble')].filter((x) => !x.closest('.qc-stream') && !x.closest('.qc-thinking')).length,
+        stream: document.querySelectorAll('#qcMsgs .qc-stream').length,
+        thinking: document.querySelectorAll('#qcMsgs .qc-thinking').length,
+        conv: (document.querySelector('#qcConv') || {}).value || '',
+        lastText: (document.querySelector('#qcMsgs') ? document.querySelector('#qcMsgs').innerText : '').replace(/\s+/g, ' ').slice(-220),
+        input: (document.querySelector('#qcInput') || {}).value || '',
+        agent: (document.querySelector('#qcAgent') || {}).value || ''
+      }));
+      console.log('   quick chat diagnostics: before=' + before, JSON.stringify(diag));
+      throw e;
+    });
+    await petw.waitForTimeout(500);
+    const after = await countBubbles();
+    console.log('   quick chat bot bubbles added:', after - before);
+    if (after - before < 3) throw new Error('A Quick Chatben nem érkezett legalább 3 üzenet egymás után.');
+    await petw.screenshot({ path: 'artifacts/54f-quick-multi.png' });
+  });
+  await step('quick chat: file card in the chat, open in the main window', async () => {
+    await win.evaluate(() => window.treeai.invoke('quick:show'));
+    await win.waitForTimeout(700);
+    const petw = app.windows().find((w) => !w.isClosed() && w.url().includes('petchat'));
+    if (!petw) throw new Error('A Quick Chat ablaka nincs nyitva.');
+    await petw.bringToFront().catch(() => {});
+    await petw.waitForFunction(() => !document.querySelector('#qcSend.stop'), null, { timeout: 20000, polling: 200 });
+    const before = await petw.locator('.qc-file').count();
+    await petw.locator('#qcInput').fill('Készíts egy fájlt!');
+    await petw.waitForTimeout(200);
+    await petw.locator('#qcInput').press('Enter');
+    await petw.waitForFunction((b) => document.querySelectorAll('.qc-file').length > b && !document.querySelector('#qcSend.stop'), before, { timeout: 30000, polling: 200 });
+    await petw.waitForTimeout(600);
+    const card = petw.locator('.qc-file').last();
+    const info = await card.evaluate((el) => ({
+      name: (el.querySelector('.qc-file-name') || {}).textContent || '', sub: (el.querySelector('.qc-file-sub') || {}).textContent || '',
+      open: !!el.querySelector('[data-qc-file-open]'), save: !!el.querySelector('[data-qc-file-save]')
+    }));
+    console.log('   quick chat file card:', JSON.stringify(info));
+    if (!info.open || !info.save) throw new Error('A Quick Chat fájlkártyáján hiányzik a Megnyitás vagy a Mentés gomb.');
+    if (!/\.(md|txt)$/.test(info.name)) throw new Error('A Quick Chat fájlkártyáján nincs értelmes fájlnév: ' + info.name);
+    await petw.screenshot({ path: 'artifacts/54g-quick-file-card.png' });
+    await card.locator('[data-qc-file-open]').click();
+    await win.waitForFunction(() => state.panel && state.panel.open && state.panel.tab === 'files', null, { timeout: 10000 });
+    await win.waitForTimeout(900);
+    const pv = await win.locator('.files-preview-title').innerText().catch(() => '');
+    console.log('   main window opened from quick chat card:', pv, '| quick chat status:', (await petw.locator('#qcStatus').innerText().catch(() => '')).replace(/\s+/g, ' ').trim());
+    if (!pv || !pv.includes(info.name)) throw new Error('A főablak nem a Quick Chat fájlkártyáján lévő fájlt nyitotta meg: ' + pv);
+    await shot('54h-quick-file-open-main');
+    await backToChat();
+  });
+  await step('settings place tab: location access switch and manual place', async () => {
+    await dismissModals();
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    const tab = win.locator('[data-settings-tab="place"]');
+    await tab.scrollIntoViewIfNeeded().catch(() => {});
+    await tab.click();
+    await win.waitForSelector('#placeEnabled', { timeout: 10000 });
+    await win.waitForTimeout(500);
+    const info = await win.evaluate(() => ({
+      enabled: document.querySelector('#placeEnabled').checked,
+      mode: document.querySelector('#placeMode').value,
+      hasManual: !!document.querySelector('#placeManual'),
+      hasDetect: !!document.querySelector('#placeDetect'),
+      text: (document.querySelector('#settingsPanel').innerText || '').replace(/\s+/g, ' ').slice(0, 180)
+    }));
+    console.log('   place tab:', JSON.stringify(info));
+    if (info.enabled !== false) throw new Error('A helyadat-hozzáférés a teszt elején nem lehet bekapcsolva.');
+    if (info.mode !== 'ask') throw new Error('Az alapértelmezett mód nem „kérdezzen engedélyt”: ' + info.mode);
+    if (!info.hasManual || !info.hasDetect) throw new Error('Hiányzik a kézi hely mező vagy a „Helyzet meghatározása” gomb.');
+    await shot('55a-place-settings');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('chat: chart card from numbers (make_chart)', async () => {
+    await setKind('bit');
+    await backToChat();
+    await win.locator('.agent-item[data-agent-id="bit"]').click();
+    await win.waitForTimeout(400);
+    await send('Készíts diagramot: 10, 20, 35, 28');
+    await win.waitForSelector('.msg-cards .chart-card svg', { timeout: 15000 });
+    const ch = await win.evaluate(() => {
+      const el = [...document.querySelectorAll('.msg-cards .chart-card')].pop();
+      return {
+        title: (el.querySelector('.chart-title') || {}).textContent || '',
+        svg: !!el.querySelector('svg'), shapes: el.querySelectorAll('svg .ch-bar, svg .ch-slice, svg .ch-line, svg path, svg rect, svg circle').length,
+        legend: (el.querySelector('.ch-legend') || {}).innerText || '',
+        bubbleHasMark: (el.closest('.msg').querySelector('.msg-bubble') || {}).innerText ? /\u2063|\bCARD\b/.test(el.closest('.msg').querySelector('.msg-bubble').innerText) : false
+      };
+    });
+    console.log('   chart card:', JSON.stringify(ch));
+    if (!ch.svg || ch.shapes < 1) throw new Error('A diagramkártyán nincs kirajzolt SVG.');
+    await win.locator('.msg-cards .chart-card').last().scrollIntoViewIfNeeded();
+    await win.waitForTimeout(300);
+    await shot('55b-chart-card');
+  });
+  await step('chat: weather by current location, approval card, Siri-style weather card', async () => {
+    await win.locator('#composerInput').fill('Milyen az időjárás most a pontos helyzetem alapján?');
+    await win.locator('#sendBtn').click();
+    await win.waitForSelector('#approvalRoot .approval-card', { timeout: 25000 });
+    const a = (await win.locator('#approvalRoot .approval-card').innerText()).replace(/\n+/g, ' | ');
+    console.log('   approval:', a.slice(0, 260));
+    if (!/helyadat|helyzet/i.test(a)) throw new Error('Nem helyadat-engedélykártya jelent meg: ' + a.slice(0, 140));
+    const remember = await win.locator('#apprRememberLocation').isChecked().catch(() => null);
+    console.log('   remember checkbox checked by default:', remember);
+    if (remember !== true) throw new Error('A „tartósan engedélyezem” négyzet alapból nincs bejelölve.');
+    await shot('55c-location-approval');
+    await win.locator('#apprAllow').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 40000 });
+    await win.waitForSelector('.msg-cards .wcard', { timeout: 20000 });
+    await win.waitForTimeout(700);
+    const w = await win.evaluate(() => {
+      const el = [...document.querySelectorAll('.msg-cards .wcard')].pop();
+      return {
+        place: (el.querySelector('.wcard-place') || {}).innerText || '', temp: (el.querySelector('.wcard-temp') || {}).innerText || '',
+        desc: (el.querySelector('.wcard-desc') || {}).innerText || '', hours: el.querySelectorAll('.whour').length, days: el.querySelectorAll('.wday').length,
+        demo: el.classList.contains('demo'), badges: [...el.querySelectorAll('.wbadge')].map((b) => b.textContent).join(','),
+        text: el.innerText.replace(/\s+/g, ' ').slice(0, 170)
+      };
+    });
+    console.log('   weather card:', JSON.stringify(w));
+    if (!w.place || !w.temp) throw new Error('Az időjárás-kártya hiányos.');
+    if (w.hours < 1 || w.days < 1) throw new Error('Az időjárás-kártyán nincs óránkénti vagy napi előrejelzés.');
+    const st = await win.evaluate(() => window.treeai.invoke('place:state'));
+    console.log('   place state after approval:', JSON.stringify({ enabled: st.enabled, label: st.place && st.place.label, source: st.place && st.place.source }));
+    if (!st.enabled) throw new Error('Az engedélyezés után a helyadat-hozzáférés nem kapcsolt be tartósan.');
+    await win.locator('.msg-cards .wcard').last().scrollIntoViewIfNeeded();
+    await win.waitForTimeout(300);
+    await shot('55d-weather-card');
+  });
+  await step('chat: route card with Google Maps link from the current location', async () => {
+    await win.locator('#composerInput').fill('Hogyan jutok el Bécsbe?');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 45000 });
+    await win.waitForSelector('.msg-cards .rcard', { timeout: 20000 });
+    await win.waitForTimeout(600);
+    const r = await win.evaluate(() => {
+      const el = [...document.querySelectorAll('.msg-cards .rcard')].pop();
+      const link = el.querySelector('.rcard-link');
+      return {
+        text: el.innerText.replace(/\s+/g, ' ').slice(0, 220), href: link ? link.getAttribute('href') : '',
+        target: link ? link.getAttribute('target') : '', from: (el.querySelector('.rcard-pt') || {}).innerText || '',
+        hasApproval: !!document.querySelector('#approvalRoot .approval-card')
+      };
+    });
+    console.log('   route card:', JSON.stringify(r).slice(0, 420));
+    if (r.hasApproval) throw new Error('Az útvonaltervezéshez újra engedélyt kért, pedig a helyadat már engedélyezve van.');
+    if (!r.href || !r.href.startsWith('https://www.google.com/maps/dir/')) throw new Error('Nincs Google Maps útvonallink a kártyán: ' + r.href);
+    if (r.target !== '_blank') throw new Error('A Google Maps link nem új lapon nyílik.');
+    if (!/Bécs/.test(r.text)) throw new Error('A kártyán nincs ott a cél: ' + r.text);
+    await win.locator('.msg-cards .rcard').last().scrollIntoViewIfNeeded();
+    await win.waitForTimeout(300);
+    await shot('55e-route-card');
+  });
+  await step('chat: exchange rates with chart and Markdown table', async () => {
+    await win.locator('#composerInput').fill('Mennyi az árfolyam?');
+    await win.locator('#sendBtn').click();
+    await win.waitForFunction(() => !document.querySelector('#sendBtn.stop'), null, { timeout: 45000 });
+    await win.waitForSelector('.msg-cards .chart-card svg', { timeout: 20000 });
+    await win.waitForTimeout(700);
+    const fx = await win.evaluate(() => {
+      const msgs = [...document.querySelectorAll('.msg.assistant')];
+      const last = msgs[msgs.length - 1];
+      const tbl = last.querySelector('.msg-bubble table');
+      const card = last.querySelector('.msg-cards .chart-card');
+      return {
+        rows: tbl ? tbl.querySelectorAll('tbody tr').length : 0, head: tbl ? tbl.querySelector('thead').innerText.replace(/\s+/g, ' ') : '',
+        chart: card ? { title: (card.querySelector('.chart-title') || {}).textContent || '', legend: (card.querySelector('.ch-legend') || {}).innerText || '', shapes: card.querySelectorAll('svg path, svg rect, svg circle').length } : null,
+        text: (last.querySelector('.msg-bubble').innerText || '').replace(/\s+/g, ' ').slice(0, 160)
+      };
+    });
+    console.log('   fx:', JSON.stringify(fx).slice(0, 460));
+    if (fx.rows < 2) throw new Error('Nincs árfolyam-táblázat a válaszban (sorok: ' + fx.rows + ').');
+    if (!fx.chart || fx.chart.shapes < 1) throw new Error('Nincs árfolyam-diagram a válaszban.');
+    await win.locator('.msg.assistant').last().locator('.msg-cards .chart-card').scrollIntoViewIfNeeded();
+    await win.waitForTimeout(300);
+    await shot('55f-fx-chart');
+  });
+  await step('settings place tab: granted state is visible after approval', async () => {
+    await dismissModals();
+    await win.locator('#settingsBtn').click();
+    await win.waitForSelector('#settingsPanel');
+    const tab = win.locator('[data-settings-tab="place"]');
+    await tab.scrollIntoViewIfNeeded().catch(() => {});
+    await tab.click();
+    await win.waitForSelector('#placeEnabled', { timeout: 10000 });
+    await win.waitForTimeout(500);
+    const st = await win.evaluate(() => ({
+      enabled: document.querySelector('#placeEnabled').checked,
+      state: (document.querySelector('.place-state') || {}).innerText ? document.querySelector('.place-state').innerText.replace(/\s+/g, ' ').slice(0, 200) : ''
+    }));
+    console.log('   place tab after approval:', JSON.stringify(st));
+    if (st.enabled !== true) throw new Error('A Beállítások › Hely fülön nem látszik az engedélyezett állapot.');
+    await shot('55g-place-granted');
+    await win.locator('#modalRoot [data-close-modal]').first().click();
+    await win.waitForTimeout(300);
+  });
+  await step('treeai bot: live animation, gaze, blush, cry, three clicks and poses', async () => {
+    if (!petWin) throw new Error('A kisállat ablaka nincs meg.');
+    const st0 = await petWin.evaluate(() => window.__pet.state());
+    await petWin.waitForTimeout(600);
+    const st1 = await petWin.evaluate(() => window.__pet.state());
+    console.log('   pet state:', JSON.stringify({ pose: st0.pose, frames0: st0.frames, frames1: st1.frames, gaze: st1.gaze }));
+    if (st1.frames - st0.frames < 10) throw new Error('A kisállat animációs ciklusa nem fut (frames: ' + st0.frames + ' → ' + st1.frames + ').');
+    if (st1.pose !== 'stand') throw new Error('A tálcán álló kisállat póza nem „stand”: ' + st1.pose);
+    // szemkövetés: az egér a jobb felső sarokba -> a pupillák felfelé és jobbra néznek
+    if (!moveRealCursor(1430, 15)) await win.mouse.move(1430, 15);
+    await petWin.waitForTimeout(700);
+    const g1 = (await petWin.evaluate(() => window.__pet.state())).gaze;
+    if (!moveRealCursor(20, 900)) await win.mouse.move(20, 900);
+    await petWin.waitForTimeout(700);
+    const g2 = (await petWin.evaluate(() => window.__pet.state())).gaze;
+    console.log('   gaze top-right:', JSON.stringify(g1), '| bottom-left:', JSON.stringify(g2));
+    if (!(g1.x > 0.1 && g1.y < -0.4)) throw new Error('A szem nem követi az egeret (jobb felső): ' + JSON.stringify(g1));
+    if (!(g2.x < -0.1 && g2.y > 0.1)) throw new Error('A szem nem követi az egeret (bal alsó): ' + JSON.stringify(g2));
+    // az egér a madáron marad -> elpirul
+    // (a főfolyamat a valódi kurzor pozíciójából tudja, hogy az egér a madáron van-e)
+    const pb = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /TreeAI Bot/.test(x.getTitle())); return w ? w.getBounds() : null; });
+    if (!pb) throw new Error('A kisállat ablaka nem található a hover teszthez.');
+    console.log('   pet bounds for hover:', JSON.stringify(pb));
+    if (!moveRealCursor(Math.round(pb.x + pb.width / 2), Math.round(pb.y + pb.height / 2))) await petWin.mouse.move(60, 60);
+    await petWin.waitForTimeout(1500);
+    const st2 = await petWin.evaluate(() => window.__pet.state());
+    console.log('   hover state:', JSON.stringify({ pose: st2.pose, blush: st2.blush }));
+    if (!st2.blush) throw new Error('Az egér rátartására nem pirult el a madár.');
+    await petWin.screenshot({ path: 'artifacts/56-pet-blush.png' });
+    // egy kattintás: „Csipp!” buborék és boldog póz
+    await petWin.mouse.click(60, 60);
+    await petWin.waitForTimeout(260);
+    const st3 = await petWin.evaluate(() => window.__pet.state());
+    console.log('   click state:', JSON.stringify({ pose: st3.pose, bubble: st3.bubble, petted: st3.petted }));
+    if (!st3.petted || !/Csipp/.test(st3.bubble)) throw new Error('Egy kattintásra nincs „Csipp!” reakció: ' + JSON.stringify({ petted: st3.petted, bubble: st3.bubble }));
+    await petWin.screenshot({ path: 'artifacts/56b-pet-happy.png' });
+    if (!moveRealCursor(700, 400)) await win.mouse.move(700, 400);
+    await petWin.waitForTimeout(900);
+    // gyors ide-oda rángatás: elsírja magát (szintetikus mutatóesemények, gyors irányváltásokkal)
+    await petWin.evaluate(() => {
+      const fire = (type, x) => {
+        const e = new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 7, isPrimary: true, clientX: 60, clientY: 60, screenX: x, screenY: 860 });
+        window.dispatchEvent(e);
+      };
+      fire('pointerdown', 1300);
+      const xs = [1420, 1290, 1420, 1290, 1420, 1290, 1420, 1290];
+      xs.forEach((x) => fire('pointermove', x));
+      fire('pointerup', 1290);
+    });
+    await petWin.waitForTimeout(350);
+    const st4 = await petWin.evaluate(() => window.__pet.state());
+    console.log('   shake state:', JSON.stringify({ pose: st4.pose, crying: st4.crying }));
+    if (!st4.crying || st4.pose !== 'cry') throw new Error('A gyors rázásra nem sírt el: ' + JSON.stringify({ crying: st4.crying, pose: st4.pose }));
+    await petWin.screenshot({ path: 'artifacts/56c-pet-cry.png' });
+    await petWin.waitForTimeout(3200);
+    const afterCry = await win.evaluate(() => window.treeai.invoke('pet:status'));
+    console.log('   pet status:', JSON.stringify({ mode: afterCry && afterCry.mode, backend: afterCry && afterCry.backend && afterCry.backend.kind, brain: afterCry && afterCry.brain }));
+    // pózok előnézete: repülés és fejbe verés (csillagok)
+    const pv = await win.evaluate(() => window.treeai.invoke('pet:preview', { pose: 'fly', ms: 2500 }));
+    if (!pv || !pv.ok) throw new Error('pet:preview (fly) hiba: ' + JSON.stringify(pv));
+    await petWin.waitForTimeout(500);
+    const flyState = await petWin.evaluate(() => window.__pet.state());
+    if (flyState.pose !== 'fly') throw new Error('A repülő póz nem jelent meg: ' + flyState.pose);
+    await petWin.screenshot({ path: 'artifacts/57-pet-fly.png' });
+    await win.evaluate(() => window.treeai.invoke('pet:preview', { pose: 'bump', ms: 2500 }));
+    await petWin.waitForTimeout(450);
+    const bumpState = await petWin.evaluate(() => window.__pet.state());
+    if (bumpState.pose !== 'bump') throw new Error('A fejbe verés póz nem jelent meg: ' + bumpState.pose);
+    const stars = await petWin.evaluate(() => { const s = document.getElementById('stars'); return s ? getComputedStyle(s).opacity : 'nincs'; });
+    console.log('   bump pose:', bumpState.pose, '| stars opacity:', stars);
+    await petWin.screenshot({ path: 'artifacts/58-pet-bump.png' });
+    await win.evaluate(() => window.treeai.invoke('pet:preview', { pose: 'stand', ms: 400 }));
+    await petWin.waitForTimeout(500);
+    // 3 kattintás gyorsan -> megnyílik a Quick Chat
+    // (a korábbi lépések után a Quick Chat ablaka nyitva lehet: a 3 kattintás vált, ezért előbb bezárjuk)
+    await win.evaluate(() => window.treeai.invoke('quick:hide'));
+    await petWin.waitForTimeout(400);
+    await petWin.mouse.click(60, 60);
+    await petWin.mouse.click(60, 60);
+    await petWin.mouse.click(60, 60);
+    await petWin.waitForTimeout(900);
+    const qst = await win.evaluate(() => window.treeai.invoke('quick:status'));
+    console.log('   after 3 clicks quick visible:', qst && qst.visible, '| bubble:', (await petWin.evaluate(() => window.__pet.state())).bubble);
+    if (!qst || !qst.visible) throw new Error('Három kattintásra nem nyílt meg a Quick Chat.');
+    // még 3 kattintás: a Quick Chat bezárul (váltó viselkedés)
+    await petWin.waitForTimeout(900);
+    await petWin.mouse.click(60, 60);
+    await petWin.mouse.click(60, 60);
+    await petWin.mouse.click(60, 60);
+    await petWin.waitForTimeout(900);
+    const qst2 = await win.evaluate(() => window.treeai.invoke('quick:status'));
+    console.log('   quick visible after second 3 clicks:', qst2 && qst2.visible);
+    if (qst2 && qst2.visible) throw new Error('A Quick Chat a második 3 kattintásra nem záródott be.');
+    await win.evaluate(() => window.treeai.invoke('quick:hide'));
+    await petWin.waitForTimeout(400);
+    // viselkedési mód: csak húzásra mozog -> a madár nem mozdul magától
+    await win.evaluate(() => window.treeai.invoke('settings:update', { patch: { bot: { liveMode: 'drag' } } }));
+    await petWin.waitForTimeout(400);
+    const b1 = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /TreeAI Bot/.test(x.getTitle())); return w ? w.getBounds() : null; });
+    await petWin.waitForTimeout(1200);
+    const b2 = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find((x) => /TreeAI Bot/.test(x.getTitle())); return w ? w.getBounds() : null; });
+    const stMode = await win.evaluate(() => window.treeai.invoke('pet:status'));
+    console.log('   drag mode bounds:', JSON.stringify(b1), '→', JSON.stringify(b2), '| mode:', stMode && stMode.mode);
+    if (!b1 || !b2 || b1.x !== b2.x || b1.y !== b2.y) throw new Error('„Csak húzásra mozog” módban a madár elmozdult.');
+    if (!stMode || stMode.mode !== 'drag') throw new Error('A pet:status nem a drag módot mutatja: ' + (stMode && stMode.mode));
+    await win.evaluate(() => window.treeai.invoke('settings:update', { patch: { bot: { liveMode: 'full' } } }));
+    await petWin.waitForTimeout(300);
+  });
+  await step('treeai bot: close pet flies into a birdcage and disappears', async () => {
+    if (!petWin) throw new Error('A kisállat ablaka nincs meg.');
+    const cageP = app.waitForEvent('window', { timeout: 30000 });
+    const closeP = win.evaluate(() => window.treeai.invoke('pet:close'));
+    const cage = await cageP;
+    await cage.waitForSelector('#cage', { timeout: 15000 });
+    console.log('   cage window:', cage.url().split('/').pop());
+    await cage.waitForTimeout(1050);
+    const ph1 = await cage.evaluate(() => (window.__cage ? window.__cage.phase() : document.body.dataset.phase));
+    await cage.screenshot({ path: 'artifacts/59-cage-bird-in.png' });
+    await cage.waitForFunction(() => document.body.dataset.phase === 'wave', null, { timeout: 15000 });
+    await cage.waitForTimeout(450);
+    const ph2 = await cage.evaluate(() => (window.__cage ? window.__cage.phase() : document.body.dataset.phase));
+    await cage.screenshot({ path: 'artifacts/60-cage-wave.png' });
+    console.log('   cage phases:', ph1, '→', ph2);
+    const res = await closeP;
+    console.log('   pet:close result:', JSON.stringify(res));
+    if (!res || !res.ok || !res.caged) throw new Error('A kalitka animáció nem fejeződött be rendesen: ' + JSON.stringify(res));
+    await win.waitForTimeout(600);
+    const after = await win.evaluate(() => ({ enabled: !!(state.settings.bot && state.settings.bot.enabled) }));
+    const wins = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()));
+    console.log('   after close: bot.enabled', after.enabled, '| windows:', JSON.stringify(wins));
+    if (after.enabled) throw new Error('A madár bezárása után a beállításban még be van kapcsolva.');
+    if (wins.some((t) => /TreeAI Bot|kalitka/.test(t))) throw new Error('A madár vagy a kalitka ablaka megmaradt: ' + JSON.stringify(wins));
+  });
+  console.log('--- LOGS ---');
+  console.log(logs.join('\n') || '(no console errors)');
+  console.log('--- OTHER WINDOW LOGS ---');
+  console.log(winLogs.join('\n') || '(no console errors in other windows)');
+  await app.close();
+})().catch((e) => { console.error('FATAL', e); process.exit(1); });
