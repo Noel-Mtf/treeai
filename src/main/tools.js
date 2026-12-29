@@ -1,0 +1,1282 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const store = require('./store');
+const vault = require('./vault');
+const { expandPath, resolveUserPath, searchFiles } = require('./shell');
+const web = require('./web');
+const kb = require('./kb');
+const ocr = require('./ocr');
+const fk = require('./fileknowledge');
+const ed = require('./editor');
+const geo = require('./geo');
+const weather = require('./weather');
+const rates = require('./rates');
+const place = require('./place');
+const shop = require('./shop');
+/* A válasz-kártyákat (időjárás, diagram, útvonal, hely) az eszköz eredményének végére fűzzük ezzel a jelölővel;
+   a futtató (agent-runner) leválasztja, és a következő assistant üzenet `cards` mezőjébe teszi. A modell csak a szöveget kapja. */
+const CARD_MARK = '\n@@TREEAI_CARD@@\n';
+function withCard(text, card) { return `${text}${CARD_MARK}${JSON.stringify(card)}`; }
+/* ------------------------------ eszközleírások -------------------------- */
+
+const T = (name, description, properties = {}, required = []) => ({
+  type: 'function',
+  function: { name, description, parameters: { type: 'object', properties, required } }
+});
+
+const str = (description) => ({ type: 'string', description });
+const bool = (description) => ({ type: 'boolean', description });
+const obj = (description) => ({ type: 'object', description, additionalProperties: { type: 'string' } });
+
+const ALL_TOOLS = [
+  T('list_files', 'Fájlok és mappák listázása a saját munkaterületen, vagy egy engedélyezett gépi mappában. Alapértelmezés: a munkaterület.', { path: str('Mappa útvonala (opcionális). Ha üres, a munkaterületet listázza.') }),
+  T('read_file', 'Szövegfájl beolvasása a munkaterületről vagy egy engedélyezett gépi mappából. Engedélykörön kívüli fájlhoz a felhasználó engedélyét kéri.', { path: str('Fájl útvonala a munkaterülethez képest vagy abszolút útvonal.'), max_chars: { type: 'number', description: 'Legfeljebb hány karaktert adjon vissza (opcionális).' } }, ['path']),
+  T('write_file', 'Szövegfájl létrehozása vagy felülírása. A munkaterületen belül szabadon működik; azon kívül a felhasználó engedélyét kéri. A fájl megjelenik a Fájlok panelen.', { path: str('Fájl útvonala a munkaterülethez képest, vagy abszolút útvonal.'), content: str('A fájl teljes tartalma.') }, ['path', 'content']),
+  T('delete_file', 'Fájl törlése. A munkaterületen kívül a felhasználó engedélyét kéri.', { path: str('Törlendő fájl útvonala.') }, ['path']),
+  T('search_files', 'Fájlok keresése a gépen név szerint, opcionálisan a tartalomban is. Csak a munkaterületen és az ügynöknek engedélyezett mappákban keres; ha nincs root megadva, ezeket járja be (teljes gép esetén a felhasználó otthoni mappáját).', { query: str('Keresett szó vagy fájlnév-rész.'), root: str('Melyik mappában keressen (opcionális, abszolút útvonal).'), content: bool('A fájlok tartalmában is keressen-e (opcionális).') }, ['query']),
+  T('import_file', 'Egy létező fájl átmásolása a munkaterület uploads mappájába, hogy a Fájlok panelen elérhető legyen. Engedélykörön kívüli forráshoz engedélyt kér.', { path: str('A forrásfájl útvonala a gépen.') }, ['path']),
+  T('ocr_file', 'Szöveg kiolvasása képből vagy (szkennelt) PDF-ből helyi OCR-rel, internet nélkül (tesseract.js). Használd, ha egy kép vagy szkennelt PDF tartalmát kell megértened. A fájl a munkaterületen vagy egy engedélyezett mappában legyen; különben a felhasználó engedélyét kéri.', { path: str('A kép vagy PDF útvonala a munkaterülethez képest vagy abszolút útvonal.'), lang: str('Nyelvek 3 betűs kóddal, pl. "eng+hun" (opcionális, alapból a beállításokban megadott).'), max_pages: { type: 'number', description: 'PDF esetén legfeljebb hány oldalt olvasson ki (opcionális).' } }, ['path']),
+  T('run_shell', 'Parancs futtatása a felhasználó gépén (Windows parancssor, bash, node, python stb.). Minden parancs előtt a felhasználó engedélyét kéri. A kimenetet visszakapod.', { command: str('A futtatandó parancs.'), cwd: str('Munkakönyvtár (opcionális, alapértelmezés a munkaterület).'), timeout: { type: 'number', description: 'Időtúllépés másodpercben (max 300).' }, visible: bool('Windows-on külön látható parancsablakban fusson-e (opcionális).') }, ['command']),
+  T('open_app', 'Alkalmazás, fájl, mappa vagy URL megnyitása a felhasználó gépén. A felhasználó engedélyét kéri.', { target: str('Alkalmazás neve, fájlútvonal, mappa vagy URL.') }, ['target']),
+  T('browser', 'A saját, tartós böngésződ irányítása. A felhasználó látja és átveheti. A read művelet az oldal szövegét adja vissza; ha megadsz egy url-t, előbb oda navigál. A click/type selector vagy látható szöveg alapján működik.', {
+    action: { type: 'string', enum: ['navigate', 'read', 'click', 'type', 'scroll', 'back', 'forward', 'reload', 'tabs', 'new_tab', 'close_tab', 'screenshot'], description: 'A művelet.' },
+    url: str('URL vagy keresés (navigate/read/new_tab esetén).'),
+    tabId: str('Lap azonosítója (opcionális, alapból az aktív lap).'),
+    selector: str('CSS selector (click/type esetén).'),
+    text: str('Kitöltendő szöveg (type), vagy kattintandó látható szöveg (click).'),
+    direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'], description: 'Görgetés iránya.' },
+    submit: bool('A type után küldje-e el az űrlapot / Enter (opcionális).')
+  }, ['action']),
+  T('request_secret', 'Biztonságos titokbekérő ablak nyitása a felhasználónak (jelszó, bankkártya, egyéb titok). Az értéket SOHA nem látod, csak azt, hogy sikerült-e elmenteni és kitölteni. A selectors megadásával közvetlenül az aktív böngészőoldal megfelelő mezőibe töltheted.', {
+    label: str('Rövid cím, pl. „Gmail jelszó”.'),
+    kind: { type: 'string', enum: ['password', 'card', 'text'], description: 'A titok típusa.' },
+    reason: str('Miért van rá szükség? Ez látszik a felhasználónak.'),
+    selectors: obj('Mezőazonosító → CSS selector. Például password, cardNumber, cardName, expiry, cvc, vagy a text típusnál bármilyen kulcs.')
+  }, ['label', 'kind', 'reason']),
+  T('fill_secret', 'Egy korábban elmentett titok kitöltése a saját böngésződ aktív oldalára, anélkül hogy az értéket látnád. Használhatod a mentett selectors-t vagy megadhatsz újakat.', { secretId: str('A titok azonosítója (sec_...).'), selectors: obj('Mezőazonosító → CSS selector (opcionális).') }, ['secretId']),
+  T('list_secrets', 'A biztonságos tárolóban mentett titkok listája. Csak a címeket és azonosítókat látod, az értékeket nem.', {}),
+  T('note_create', 'Új jegyzet létrehozása a jegyzetfüzetben (Markdown). A felhasználó a Jegyzetek fülön szerkesztheti.', { title: str('A jegyzet címe.'), body: str('A jegyzet tartalma Markdownban.'), folder: str('Mappa neve (opcionális). Ha nincs ilyen, létrejön.') }, ['title', 'body']),
+  T('note_search', 'Jegyzetek keresése cím és tartalom szerint.', { query: str('Keresett szöveg. Ha üres, a legutóbbi jegyzeteket adja vissza.') }),
+  T('note_read', 'Egy jegyzet teljes tartalmának beolvasása.', { id: str('A jegyzet azonosítója.') }, ['id']),
+  T('note_update', 'Meglévő jegyzet módosítása: cím, teljes tartalom, vagy szöveg hozzáfűzése.', { id: str('A jegyzet azonosítója.'), title: str('Új cím (opcionális).'), body: str('Új teljes tartalom (opcionális).'), append: str('Szöveg hozzáfűzése a végéhez (opcionális).') }, ['id']),
+  T('memory_add', 'Új tartós tény hozzáadása a saját memóriádhoz. A felhasználó a Memória panelen bármikor szerkesztheti.', { fact: str('A megjegyzendő tény, egy mondatban.') }, ['fact']),
+  T('memory_update', 'Egy memóriaelem módosítása.', { id: str('A memóriaelem azonosítója.'), fact: str('Az új szöveg.') }, ['id', 'fact']),
+  T('memory_remove', 'Egy memóriaelem törlése.', { id: str('A memóriaelem azonosítója.') }, ['id']),
+  T('memory_list', 'A saját memóriád elemeinek listázása azonosítóval.', {}),
+  T('task_create', 'Feladat létrehozása a közös feladattáblán. Kioszthatod magadnak vagy egy másik Byte-nak.', { title: str('A feladat címe.'), description: str('Részletek, elvégzendő lépések.'), assignedTo: str('Melyik ügynöknek (név vagy azonosító, opcionális).') }, ['title']),
+  T('task_update', 'Közös feladat módosítása (állapot, felelős, leírás, eredmény).', { id: str('A feladat azonosítója.'), status: { type: 'string', enum: ['todo', 'doing', 'done'] }, assignedTo: str('Új felelős neve vagy azonosítója.'), title: str('Új cím.'), description: str('Új leírás.'), result: str('Az elvégzés eredménye.') }, ['id']),
+  T('task_list', 'A közös feladattábla listázása, opcionálisan állapot vagy felelős szerint.', { status: { type: 'string', enum: ['todo', 'doing', 'done'] }, assignedTo: str('Felelős neve vagy azonosítója (opcionális).') }),
+  T('handoff_task', 'Feladat átadása egy másik Byte-nak. Létrejön egy közös feladat és egy üzenet az átvevőnek; a felhasználó a Feladatok panelen indíthatja az átvevőt.', { toAgent: str('Az átvevő Byte neve vagy azonosítója.'), title: str('A feladat rövid címe.'), instruction: str('Részletes utasítás az átvevőnek.') }, ['toAgent', 'title', 'instruction']),
+  T('message_agent', 'Üzenet küldése egy másik Byte-nak. A következő munkája előtt megkapja.', { toAgent: str('A címzett neve vagy azonosítója.'), message: str('Az üzenet.'), taskId: str('Kapcsolódó feladat azonosítója (opcionális).') }, ['toAgent', 'message']),
+  T('share_page', 'Egy böngészőoldal megosztása a közös oldalgyűjteményben (opcionálisan egy másik Byte-nak is elküldve).', { url: str('Az oldal URL-je.'), title: str('Az oldal címe (opcionális).'), note: str('Megjegyzés, miért fontos (opcionális).'), toAgent: str('Címzett Byte neve (opcionális).') }, ['url']),
+  T('delegate_task', 'Csoportban egy csapattársnak adhatsz át egy részfeladatot, és azonnal megkapod az eredményét. Csak csoportos beszélgetésben használható.', { toAgent: str('A csapattárs neve vagy azonosítója.'), instruction: str('A részfeladat pontos leírása.'), title: str('Rövid feladatcím (opcionális).') }, ['toAgent', 'instruction']),
+  T('web_search', 'Keresés a weben. Visszaadja a találatok címét, URL-jét és rövid összefoglalóját. A kiválasztott oldal tartalmát utána a web_fetch eszközzel olvasd el, és a válaszban idézd a források URL-jét.', { query: str('Keresőkérdés.'), max_results: { type: 'number', description: 'Találatok száma 1–8 között (alapértelmezés 5).' } }, ['query']),
+  T('web_fetch', 'Egy nyilvános weboldal letöltése és olvasható szöveggé alakítása (cím, főszöveg, menük és scriptek nélkül). Használd keresés után az oldal elolvasására, vagy ha a felhasználó egy URL-t ad.', { url: str('Az oldal címe (http:// vagy https://).'), max_chars: { type: 'number', description: 'Legfeljebb hány karakter szöveget adjon vissza (alapértelmezés 6000).' } }, ['url']),
+  T('kb_search', 'Keresés a felhasználó tudásbázisaiban (feltöltött dokumentumok). A kérdéshez kapcsolódó legjobb szövegrészeket adja vissza a bázis és a dokumentum nevével. Ha a felhasználó a saját anyagaira hivatkozik, előbb ezzel keress, és a válaszban hivatkozz a dokumentum címére.', { query: str('Keresőkérdés vagy kulcsszavak.'), limit: { type: 'number', description: 'Legfeljebb hány részletet adjon vissza (1–10, alapértelmezés 5).' } }, ['query'])
+,
+  T('fk_list', 'A közös Fájltudás (File Knowledge) listázása. Ez egy minden TreeBit és TreeByte chat számára elérhető fájltár: a felhasználó által feltöltött vagy általad írt fájlok, amelyeket te is szerkeszthetsz. Nem azonos a saját munkaterületeddel és a memóriáddal.', { query: str('Keresés név és tartalom szerint (opcionális). Ha üres, minden fájlt listáz.') }),
+  T('fk_read', 'Egy fájl beolvasása a közös Fájltudásból. Szöveges fájlnál a teljes tartalmat adja vissza; képnél a képet is látod, ha a modell képes rá; PDF-nél jelzi, hogy az ocr_file eszközzel olvasható.', { path: str('A fájl útvonala a Fájltudásban (pl. "jegyzet.md").') }, ['path']),
+  T('fk_write', 'Szövegfájl létrehozása vagy felülírása a közös Fájltudásban. A fájl azonnal megjelenik a felhasználó Fájltudás panelén, és minden TreeBit és TreeByte chat eléri. Használd, ha a felhasználó fájlt kér a Fájltudásba, vagy egy ottani fájlt kell módosítani.', { path: str('A fájl útvonala a Fájltudásban (pl. "jegyzet.md").'), content: str('A fájl teljes új tartalma.') }, ['path', 'content'])
+  ,
+  T('editor_list', 'A „+ File” szövegszerkesztőben nyitott dokumentumok listája (azonosító, név, útvonal, sorok, mentett-e). A szerkesztő közös: minden TreeBit és TreeByte chat ugyanazokat a dokumentumokat éri el, amiket a felhasználó a jobb oldali vagy a bal oldali „+ File” gombbal nyit meg.', {}),
+  T('editor_read', 'Egy dokumentum beolvasása a „+ File” szerkesztőből, sorszámozva (opcionálisan csak egy sorintervallumot). Szerkesztés előtt olvasd el a dokumentumot vagy a megfelelő részét.', { id: str('A dokumentum azonosítója (doc_…), neve vagy útvonala.'), start_line: { type: 'number', description: 'Első sor (1-től számozva, opcionális).' }, end_line: { type: 'number', description: 'Utolsó sor (opcionális).' } }, ['id']),
+  T('editor_edit', 'CÉLZOTT szerkesztés a „+ File” szerkesztő dokumentumában: csak a megadott részt cseréli ki, a többi sor érintetlen marad, és a változás visszavonható. Két mód: (1) find + replace – egy pontos szövegrész lecserélése (ha többször szerepel, adj hosszabb egyedi részletet, vagy all:true mindet, vagy occurrence sorszámot); (2) start_line + end_line + new_text – adott sorok lecserélése (beszúráshoz end_line = start_line − 1). Ezt használd alapból minden módosításra; ne írd újra az egész fájlt.', {
+    id: str('A dokumentum azonosítója (doc_…), neve vagy útvonala.'),
+    find: str('A lecserélendő szövegrész (pontosan, ahogy a fájlban áll).'),
+    replace: str('A szövegrész helyére kerülő új szöveg (lehet üres is: törlés).'),
+    all: bool('Minden előfordulást cserélje-e (opcionális, alapból csak egy egyedi előfordulás).'),
+    occurrence: { type: 'number', description: 'Hányadik előfordulást cserélje (1-től, opcionális).' },
+    start_line: { type: 'number', description: 'A cserélendő sorok első sorszáma (1-től).' },
+    end_line: { type: 'number', description: 'Az utolsó cserélendő sor sorszáma (beszúrásnál start_line − 1).' },
+    new_text: str('A start_line–end_line sorok helyére kerülő új szöveg.')
+  }, ['id']),
+  T('editor_write', 'A „+ File” szerkesztő dokumentumának TELJES újraírása. Csak akkor használd, ha a felhasználó kifejezetten az egész fájl újraírását kéri (pl. „írd újra az egészet”); egyébként az editor_edit eszközzel csak a szükséges részt módosítsd. Ha nincs id, új dokumentum jön létre a szerkesztőben (a name alapján).', { id: str('A dokumentum azonosítója, neve vagy útvonala (opcionális: ha elmarad, új dokumentum jön létre).'), name: str('Új dokumentum neve (opcionális, pl. "jegyzet.md").'), content: str('A dokumentum teljes új tartalma.') }, ['content']),
+  T('editor_save', 'A „+ File” szerkesztő dokumentumának mentése a lemezre. Alapból a saját útvonalára menti; ha a felhasználó más helyet vagy fájlnevet kért, add meg a path mezőt. Csak akkor használd, ha a felhasználó kéri a mentést.', { id: str('A dokumentum azonosítója, neve vagy útvonala.'), path: str('Új útvonal vagy fájlnév (opcionális), pl. "jegyzet.md" vagy egy teljes gépútvonal.'), overwrite: bool('Meglévő fájl felülírása (opcionális).') }, ['id'])
+,
+  T('send_message', 'Köztes üzenet küldése a felhasználónak a chatbe, azonnal megjelenik külön buborékként (nem kell hozzá válasz). Többet is küldhetsz egymás után, úgy, ahogy egy emberi munkatárs írna: pl. rövid reagálás, majd részletek, majd a zárás. A végleges válaszodat ne ezzel, hanem sima szövegként írd meg. Csak indokolt esetben használd (1–3 üzenet).', { text: str('Az üzenet szövege, ahogy a felhasználó látni fogja.') }, ['text']),
+  T('screen_screenshot', 'Képernyőkép készítése a felhasználó gépéről (a teljes képernyőről). A kép a munkaterület screenshots mappájába mentődik, és ha a modell lát képet, te is látod. A felhasználó engedélyét kéri.', { display: { type: 'number', description: 'Melyik képernyő (0 = elsődleges, opcionális).' } }),
+  T('screen_click', 'Egérkattintás a felhasználó képernyőjének egy pontján (a képernyőkép koordinátáiban, képpontban). A felhasználó engedélyét kéri.', { x: { type: 'number', description: 'Vízszintes pozíció képpontban.' }, y: { type: 'number', description: 'Függőleges pozíció képpontban.' }, button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Melyik egérgomb (alapértelmezés: left).' }, double: bool('Dupla kattintás (opcionális).') }, ['x', 'y']),
+  T('screen_type', 'Szöveg beírása a képernyőn aktív ablakba (a vágólapon keresztül). A felhasználó engedélyét kéri.', { text: str('A beírandó szöveg.') }, ['text']),
+  T('screen_key', 'Billentyű lenyomása a gépen, pl. "enter", "tab", "esc", "ctrl+c", "ctrl+v", "alt+f4". A felhasználó engedélyét kéri.', { key: str('A billentyű vagy kombináció, pl. "enter" vagy "ctrl+s".') }, ['key']),
+  T('get_location', 'A felhasználó aktuális helyzete (város, koordináták, forrás). Csak akkor használd, ha a kérdés a helyzethez kötött (időjárás a pontos helyzetem alapján, innen induló útvonal, közeli helyek). Ha a helyadat-hozzáférés nincs engedélyezve, a felhasználó engedélykérő kártyát kap; ha elutasítja, ne próbáld újra, kérdezd meg tőle a helyet.', {}),
+  T('weather_forecast', 'Időjárás-előrejelzés (jelenlegi idő + következő órák + napi előrejelzés + levegőminőség/UV) egy helyre, az Open-Meteo adataiból. A válaszhoz időjárás-kártya is tartozik, ami a chatben szépen jelenik meg. Ha a felhasználó a saját helyzetére kérdez („itt”, „a pontos helyzetem alapján”), hagyd üresen a place mezőt (a rendszer a helyzetét használja, engedélykéréssel). Ha várost említ, add meg a place mezőben.', { place: str('Hely neve, pl. "Budapest" vagy "Bécs, Ausztria" (opcionális; ha üres, a felhasználó helyzetét használja).'), days: { type: 'number', description: 'Hány napos előrejelzés (1–7, alapértelmezés 5).' }, lat: { type: 'number', description: 'Szélesség (opcionális, ha a place helyett koordináta van megadva).' }, lon: { type: 'number', description: 'Hosszúság (opcionális).' } }),
+  T('route_plan', 'Útvonaltervezés két hely között: távolság, becsült menetidő és egy kattintható Google Maps útvonal-link. A válaszhoz útvonal-kártya is tartozik. Ha a felhasználó a saját helyzetéről indul („innen”, „a helyemről”), hagyd üresen a from mezőt (a rendszer a helyzetét használja, engedélykéréssel).', { to: str('Célhely neve, pl. "Bécs" vagy "Budapest, Deák Ferenc tér".'), from: str('Kiindulóhely neve (opcionális; ha üres, a felhasználó helyzete).'), mode: { type: 'string', enum: ['driving', 'walking', 'cycling', 'transit'], description: 'Közlekedési mód: driving (autó, alapértelmezés), walking (gyalog), cycling (kerékpár), transit (tömegközlekedés).' } }, ['to']),
+  T('fx_rates', 'Devizaárfolyamok (Európai Központi Bank napi árfolyamai) és az elmúlt napok idősora. A válaszhoz Markdown táblázat és diagram-kártya is tartozik. Használd árfolyam-, valuta-, átváltás- és befektetési kérdéseknél; bármilyen pénznemre (HUF, USD, EUR, GBP, CHF, JPY, …).', { base: str('Alappénznem 3 betűs kóddal, pl. "EUR", "HUF", "USD" (alapértelmezés EUR).'), symbols: { type: 'array', items: { type: 'string' }, description: 'Célpénznemek kódjai, pl. ["HUF","USD"] (legfeljebb 6).' }, days: { type: 'number', description: 'Hány nap visszamenő idősor kell a diagramhoz (1–365, alapértelmezés 14).' } }),
+  T('make_chart', 'Diagram készítése a chatbe a megadott adatokból (vonal, oszlop, kör). A diagram-kártya a válasz alatt jelenik meg. Használd, ha a felhasználó diagramot, grafikont kér, vagy ha számadatokat érdemes vizuálisan bemutatni (nem kell hozzá internet).', { title: str('A diagram címe.'), type: { type: 'string', enum: ['line', 'bar', 'pie'], description: 'Diagram típusa: line (vonal), bar (oszlop), pie (kör). Alapértelmezés: line.' }, subtitle: str('Alcím (opcionális).'), labels: { type: 'array', items: { type: 'string' }, description: 'X-tengely feliratai (kategóriák vagy időpontok), pl. ["jan", "feb", "már"].' }, series: { type: 'array', description: 'Adatsorok: [{ name: "Bevétel", values: [10, 20, 35] }]. Egy vagy több sorozat; a values számok (vagy null).', items: { type: 'object', properties: { name: { type: 'string' }, values: { type: 'array', items: { type: 'number' } } }, required: ['name', 'values'] } }, unit: str('Mértékegység, pl. "millió Ft" vagy "%" (opcionális).') }, ['title', 'labels', 'series'])
+,
+  T('shop_search', 'Termékek keresése áruházakban vagy a weben. Ismert áruház-adaptálók: Tesco, Auchan, Interspar, Spar, Penny, Lidl, Aldi, Rossmann, DM, MediaMarkt, Alza, eMAG, IKEA – bármelyik más áruház is működik a webkeresés + shop_product úton. A találatok nevét, URL-jét és árát adja vissza.', { query: str('Keresőszó, pl. „tej 2,8% 1 l” vagy „kávé”.'), store: str('Áruház neve vagy azonosítója (opcionális). Ha üres, a weben keres; ha „mind”, az ismert áruházakban is. Több áruház is megadható vesszővel.'), max: { type: 'number', description: 'Hány találat kell (3–20, alapértelmezés 8).' } }, ['query']),
+  T('shop_product', 'Egy termékoldal adatainak kiolvasása áruház-semlegesen: név, márka, ár, pénznem, készlet, kép. Sorrend: JSON-LD Product, microdata, Open Graph, gyakori ár-selectorok, <h1>/<title>. Az áruházat a webcím alapján ismeri fel (ismert adaptáló vagy általános út).', { url: str('A termékoldal címe (https://…).') }, ['url']),
+  T('basket_add', 'Termék a bevásárlókosárba. Ha URL-t adsz, az oldalról olvassa ki a nevet, márkát és árat (ajánlott); ha nincs URL, a megadott név/ár/márka kerül be. Ugyanaz a termék mennyiséget növel. A kosár-kártya (áruházak szerinti csoportok, kiszállítás, végösszeg) a válasz alatt jelenik meg a chatben.', { url: str('A termékoldal címe (ajánlott).'), name: str('Termék neve (ha nincs URL).'), brand: str('Márka (opcionális).'), price: { type: 'number', description: 'Egységár (ha nincs URL).' }, currency: str('Pénznem, pl. HUF (alapértelmezés HUF).'), qty: { type: 'number', description: 'Mennyiség (1–99, alapértelmezés 1).' }, store: str('Áruház neve (ha nincs URL).') }, []),
+  T('basket_update', 'Mennyiség módosítása a kosárban. qty = 0 törli a tételt.', { item: str('A tétel azonosítója, URL-je vagy a nevének egy része.'), qty: { type: 'number', description: 'Az új mennyiség (0 = törlés).' } }, ['item', 'qty']),
+  T('basket_remove', 'Termék törlése a bevásárlókosárból.', { item: str('A tétel azonosítója, URL-je vagy a nevének egy része.') }, ['item']),
+  T('basket_show', 'Az összesített bevásárlókosár megjelenítése: áruházak szerinti csoportok (terméknév, márka, ár, mennyiség), kiszállítás, áruház-végösszeg és nagy végösszeg – szövegben és kosár-kártyaként a chatben.', {}, []),
+  T('basket_clear', 'A bevásárlókosár kiürítése.', {}, []),
+  T('shop_profile', 'Megnézi, van-e mentett szállítási cím és bankkártya a titkos tárolóban. Csak azt adja vissza, hogy mi van elmentve – az értékeket soha nem látod.', {}, []),
+  T('shop_setup', 'A szállítási cím és a bankkártya adatainak bekérése a titkos ablakban. A felhasználó csak egyszer adja meg őket, az AI nem látja az értékeket. Csak a hiányzó adatokat kéri be, a meglévőket nem kérdezi újra. Akkor használd, ha a felhasználó fizetni szeretne, és még nincs mentett címe vagy kártyája.', {}, []),
+  T('shop_checkout', 'Fizetés előtti jóváhagyás és checkout-előkészítés. A teljes kosarat és a végösszeget jóváhagyásra a felhasználó elé tárja; csak a jóváhagyása után nyitja meg az áruház kosár/checkout oldalát a böngészőben, és tölti ki a címet és a kártyát a titkos tárolóból. A Megrendelés/Fizetés gombot SOHA nem nyomja meg: azt a felhasználó teszi meg.', { store: str('Csak ennek az áruháznak a checkoutját nyissa meg (opcionális; alapból mindegyiket, amelyik a kosárban van).'), note: str('Rövid megjegyzés a felhasználónak a jóváhagyáskártyára (opcionális).') }, [])
+];
+
+const TOOL_NAMES = new Set(ALL_TOOLS.map((t) => t.function.name));
+
+function getToolsForAgent(agent, { group = null, allowDelegate = false } = {}) {
+  const caps = agent.capabilities || {};
+  const names = new Set();
+  if (caps.memory) names.add('memory_add').add('memory_update').add('memory_remove').add('memory_list');
+  if (caps.notes) names.add('note_create').add('note_search').add('note_read').add('note_update');
+  if (caps.files) names.add('list_files').add('read_file').add('write_file').add('delete_file').add('search_files').add('import_file').add('ocr_file');
+  if (caps.shell) names.add('run_shell').add('open_app');
+  if (caps.web) names.add('web_search').add('web_fetch');
+  if (caps.knowledge) names.add('kb_search');
+  // A Fájltudás minden TreeBit és TreeByte számára közös és elérhető.
+  names.add('fk_list').add('fk_read').add('fk_write');
+  // A „+ File” szerkesztő is közös: minden TreeBit és TreeByte chat eléri a nyitott dokumentumokat.
+  names.add('editor_list').add('editor_read').add('editor_edit').add('editor_write').add('editor_save');
+  // Köztes chat-üzenet: minden TreeBit és TreeByte küldhet több üzenetet egymás után.
+  names.add('send_message');
+  // Helyzet, időjárás, útvonal, árfolyam és diagram-kártyák: minden TreeBit és TreeByte eléri.
+  names.add('get_location').add('weather_forecast').add('route_plan').add('fx_rates').add('make_chart');
+  // Bevásárlókosár több áruházból: minden TreeBit és TreeByte eléri. A cím és a kártya a titkos tárolóban van, az AI nem látja.
+  names.add('shop_search').add('shop_product').add('basket_add').add('basket_update').add('basket_remove').add('basket_show').add('basket_clear').add('shop_profile').add('shop_setup').add('shop_checkout');
+  if (caps.browser) names.add('browser');
+  if (caps.secrets) names.add('request_secret').add('fill_secret').add('list_secrets');
+  if (caps.screen) names.add('screen_screenshot').add('screen_click').add('screen_type').add('screen_key');
+  if (caps.collaboration) {
+    names.add('task_create').add('task_update').add('task_list').add('handoff_task').add('message_agent').add('share_page');
+    if (group && allowDelegate) names.add('delegate_task');
+  }
+  return ALL_TOOLS.filter((t) => names.has(t.function.name));
+}
+
+/* ------------------------------ segédfüggvények ------------------------- */
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function formatBytes(n) {
+  if (n === null || n === undefined) return '?';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function safeName(name) {
+  return String(name || 'file').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120) || 'file';
+}
+
+function binaryLooksBinary(buffer) {
+  const len = Math.min(buffer.length, 4096);
+  for (let i = 0; i < len; i++) if (buffer[i] === 0) return true;
+  return false;
+}
+
+/* -------------------------------- végrehajtó ----------------------------- */
+
+function createExecutor(context) {
+  const {
+    agent, conversation, group = null, runId, emit, rpc,
+    requestApproval, requestSecret, getActiveBrowserTarget, runSubAgent, signal
+  } = context;
+
+  const workspace = store.workspaceDir(agent.id);
+  let currentToolCallId = null;
+  // A körben kiolvasott termékek (URL → termékadat), hogy a basket_add ne töltsön le újra mindent.
+  const productCache = new Map();
+
+  /* ---- bevásárlókosár: a kosár a beszélgetésen él, a cím és a kártya a titkos tárolóban ---- */
+  function ensureBasket() {
+    if (!conversation) return [];
+    if (!Array.isArray(conversation.basket)) conversation.basket = [];
+    return conversation.basket;
+  }
+  function saveBasket(next) {
+    if (!conversation) return;
+    conversation.basket = Array.isArray(next) ? next : [];
+    try { store.saveConversation(conversation); } catch (_) { /* ignore */ }
+    try { emit('basket:changed', { conversationId: conversation.id }); } catch (_) { /* ignore */ }
+  }
+  function loadShopProfile() {
+    try {
+      const raw = vault.getBlob('shop.profile');
+      const p = raw ? JSON.parse(raw) : {};
+      return { addressId: p.addressId || null, cardId: p.cardId || null, updatedAt: p.updatedAt || '' };
+    } catch (_) { return { addressId: null, cardId: null, updatedAt: '' }; }
+  }
+  function saveShopProfile(p) {
+    try { vault.setBlob('shop.profile', JSON.stringify({ addressId: p.addressId || null, cardId: p.cardId || null, updatedAt: p.updatedAt || new Date().toISOString() })); } catch (_) { /* ignore */ }
+  }
+
+  function resolveAgentRef(ref) {
+    if (!ref) return null;
+    const q = String(ref).trim().toLowerCase();
+    const list = store.listAgents();
+    return list.find((a) => a.id.toLowerCase() === q || a.name.toLowerCase() === q)
+      || list.find((a) => a.name.toLowerCase().includes(q) || q.includes(a.name.toLowerCase()))
+      || null;
+  }
+
+  // A „+ File” szerkesztő dokumentumának azonosítása id, név vagy útvonal alapján.
+  function resolveEditorDoc(ref) {
+    const q = String(ref == null ? '' : ref).trim();
+    const docs = ed.list();
+    if (!q) {
+      // nincs megadva: az utoljára módosított nyitott dokumentum
+      if (!docs.length) return null;
+      const latest = [...docs].sort((x, y) => String(y.updatedAt).localeCompare(String(x.updatedAt)))[0];
+      return ed.get(latest.id);
+    }
+    let hit = docs.find((d) => d.id === q);
+    if (hit) return ed.get(hit.id);
+    const lq = q.toLowerCase();
+    hit = docs.find((d) => d.name.toLowerCase() === lq)
+      || docs.find((d) => d.path && d.path.toLowerCase() === lq)
+      || docs.find((d) => d.path && d.path.toLowerCase().endsWith(lq))
+      || docs.find((d) => d.name.toLowerCase().includes(lq))
+      || docs.find((d) => d.path && d.path.toLowerCase().includes(lq));
+    return hit ? ed.get(hit.id) : null;
+  }
+
+  function agentLabel(a) {
+    if (!a) return '?';
+    return `${a.name} (${a.kind === 'byte' ? 'Byte' : 'Bit'})`;
+  }
+
+  function allowedRoots() {
+    const roots = [workspace];
+    const access = agent.access || { mode: 'workspace', folders: [] };
+    if (access.mode === 'folders') roots.push(...(access.folders || []));
+    return roots;
+  }
+
+  function canRead(abs) {
+    if (isInside(abs, workspace)) return true;
+    const access = agent.access || { mode: 'workspace', folders: [] };
+    if (access.mode === 'computer') return true;
+    if (access.mode === 'folders') return (access.folders || []).some((f) => isInside(abs, path.resolve(f)));
+    return false;
+  }
+
+  async function ensureReadAccess(abs, reason = 'Olvasási engedély') {
+    if (canRead(abs)) return { ok: true };
+    const folder = fs.existsSync(abs) && fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
+    const res = await requestApproval({
+      kind: 'read',
+      title: reason,
+      agentId: agent.id,
+      path: abs,
+      detail: `A(z) ${agent.name} olvasni szeretne ezen a helyen: ${abs}. Jelenlegi hozzáférése: ${accessLabel()}.`,
+      allowRememberFolder: true,
+      folder
+    });
+    if (!res || !res.approved) return { ok: false, error: 'A felhasználó nem engedélyezte a hozzáférést ehhez a helyhez.' };
+    if (res.rememberFolder) {
+      const access = agent.access || { mode: 'workspace', folders: [] };
+      const folders = [...(access.folders || [])];
+      if (!folders.includes(folder)) folders.push(folder);
+      const updated = store.updateAgent(agent.id, { access: { mode: 'folders', folders } });
+      if (updated) { agent.access = updated.access; emit('agents:changed'); }
+    }
+    return { ok: true };
+  }
+
+  function accessLabel() {
+    const access = agent.access || { mode: 'workspace', folders: [] };
+    if (access.mode === 'computer') return 'teljes gép (olvasás)';
+    if (access.mode === 'folders') return `kiválasztott mappák (${(access.folders || []).length} db)`;
+    return 'csak a saját munkaterület';
+  }
+
+  function resolvePath(input, { allowOutside = true } = {}) {
+    const raw = String(input || '').trim();
+    if (!raw) return { abs: workspace, inside: true, rel: '' };
+    const expanded = expandPath(raw);
+    const abs = path.isAbsolute(expanded) ? path.normalize(expanded) : path.resolve(workspace, expanded);
+    const inside = isInside(abs, workspace);
+    if (!inside && !allowOutside) return { error: 'A munkaterületen kívüli útvonal nem engedélyezett ehhez a művelethez.' };
+    return { abs, inside, rel: path.relative(workspace, abs).split(path.sep).join('/') };
+  }
+
+  async function ensureWriteAccess(abs, action = 'Fájl módosítása') {
+    if (isInside(abs, workspace)) return { ok: true };
+    const res = await requestApproval({
+      kind: 'write',
+      title: action,
+      agentId: agent.id,
+      path: abs,
+      detail: `A(z) ${agent.name} a munkaterületén kívül szeretné módosítani: ${abs}`,
+    });
+    return res && res.approved ? { ok: true } : { ok: false, error: 'A felhasználó nem engedélyezte a munkaterületen kívüli módosítást.' };
+  }
+
+  function listDirectory(root, recursive = true, max = 300) {
+    const rows = [];
+    const walk = (dir, depth) => {
+      if (rows.length >= max) return;
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
+      entries.sort((a, b) => (b.isDirectory() - a.isDirectory()) || a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        if (rows.length >= max) return;
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        const full = path.join(dir, entry.name);
+        let stat = null;
+        try { stat = fs.statSync(full); } catch (_) { /* ignore */ }
+        if (entry.isDirectory()) {
+          rows.push({ path: full, dir: true, size: null, modified: stat ? stat.mtime.toISOString() : null });
+          if (recursive && depth < 5) walk(full, depth + 1);
+        } else {
+          rows.push({ path: full, dir: false, size: stat ? stat.size : null, modified: stat ? stat.mtime.toISOString() : null });
+        }
+      }
+    };
+    walk(root, 0);
+    return rows;
+  }
+
+  function formatList(rows, base) {
+    if (!rows.length) return 'A mappa üres.';
+    return rows.slice(0, 300).map((r) => {
+      const shown = isInside(r.path, workspace) ? path.relative(workspace, r.path).split(path.sep).join('/') : r.path;
+      return `${r.dir ? '📁' : '📄'} ${shown}${r.dir ? '/' : ` (${formatBytes(r.size)}, ${r.modified ? r.modified.slice(0, 10) : '?'})`}`;
+    }).join('\n') + (rows.length > 300 ? '\n… (további találatok elrejtve)' : '');
+  }
+
+  function emitPanel(tab, extra = {}) {
+    emit('panel:open', { tab, agentId: agent.id, auto: true, ...extra });
+  }
+
+  const handlers = {
+    async list_files(args) {
+      const target = args.path ? resolvePath(args.path) : { abs: workspace, inside: true };
+      if (target.error) return `Hiba: ${target.error}`;
+      if (!fs.existsSync(target.abs)) return `Hiba: nincs ilyen mappa: ${target.abs}`;
+      const stat = fs.statSync(target.abs);
+      if (!stat.isDirectory()) return `Hiba: ez nem mappa: ${target.abs}`;
+      if (!target.inside) {
+        const perm = await ensureReadAccess(target.abs);
+        if (!perm.ok) return `Hiba: ${perm.error}`;
+      }
+      const rows = listDirectory(target.abs, target.inside, 300);
+      return `Mappa: ${target.inside ? 'munkaterület' : target.abs}\n${formatList(rows, workspace)}`;
+    },
+
+    async read_file(args) {
+      const target = resolvePath(args.path);
+      if (target.error) return `Hiba: ${target.error}`;
+      if (!fs.existsSync(target.abs)) return `Hiba: nincs ilyen fájl: ${args.path}`;
+      const stat = fs.statSync(target.abs);
+      if (stat.isDirectory()) return 'Hiba: ez egy mappa, nem fájl. Használd a list_files eszközt.';
+      const perm = await ensureReadAccess(target.abs);
+      if (!perm.ok) return `Hiba: ${perm.error}`;
+      const max = Math.min(Math.max(Number(args.max_chars) || 80000, 1000), 200000);
+      const buf = fs.readFileSync(target.abs);
+      if (binaryLooksBinary(buf)) {
+        return `Ez bináris fájl (${formatBytes(stat.size)}), nem olvasható szövegként. Útvonal: ${target.abs}`;
+      }
+      let text = buf.toString('utf8');
+      let cut = false;
+      if (text.length > max) { text = text.slice(0, max); cut = true; }
+      return `# ${target.inside ? target.rel : target.abs} (${formatBytes(stat.size)})\n${text}${cut ? '\n… (csonkolva)' : ''}`;
+    },
+
+    async ocr_file(args) {
+      const target = resolvePath(args.path);
+      if (target.error) return `Hiba: ${target.error}`;
+      if (!fs.existsSync(target.abs)) return `Hiba: nincs ilyen fájl: ${args.path}`;
+      const stat = fs.statSync(target.abs);
+      if (stat.isDirectory()) return 'Hiba: ez egy mappa, nem fájl.';
+      if (!ocr.isImage(target.abs) && !ocr.isPdf(target.abs)) return 'Hiba: az OCR csak képet (png, jpg, jpeg, webp, bmp, tif, tiff) vagy PDF-et tud feldolgozni.';
+      if (stat.size > 40 * 1024 * 1024) return 'Hiba: a fájl túl nagy az OCR-hez (max 40 MB).';
+      const perm = await ensureReadAccess(target.abs);
+      if (!perm.ok) return `Hiba: ${perm.error}`;
+      const cfg = store.getSettings().ocr || {};
+      try {
+        const out = await ocr.recognizeFile(target.abs, { lang: args.lang || cfg.languages || 'eng+hun', maxPages: Math.min(Number(args.max_pages) || cfg.maxPages || 8, 50) });
+        const body = String(out.text || '').slice(0, 60000);
+        return `# ${target.inside ? target.rel : target.abs} – OCR (${out.lang}, ${out.pages} oldal, bizonyosság ${Math.round(out.confidence || 0)}%)\n${body}`;
+      } catch (err) { return `Hiba: az OCR nem sikerült: ${err.message || err}`; }
+    },
+
+    async write_file(args) {
+      const target = resolvePath(args.path, { allowOutside: true });
+      if (target.error) return `Hiba: ${target.error}`;
+      if (target.abs === workspace) return 'Hiba: a munkaterület gyökere nem írható felül.';
+      const perm = await ensureWriteAccess(target.abs, 'Fájl írása');
+      if (!perm.ok) return `Hiba: ${perm.error}`;
+      const content = String(args.content ?? '');
+      if (content.length > 3_000_000) return 'Hiba: a tartalom túl nagy (max 3 millió karakter).';
+      try {
+        fs.mkdirSync(path.dirname(target.abs), { recursive: true });
+        fs.writeFileSync(target.abs, content, 'utf8');
+      } catch (err) {
+        return `Hiba: nem sikerült írni: ${err.message}`;
+      }
+      emit('files:changed', { agentId: agent.id });
+      if (target.inside) emitPanel('files', { path: target.rel, reason: 'file-written' });
+      return JSON.stringify({ ok: true, path: target.inside ? target.rel : target.abs, bytes: Buffer.byteLength(content), insideWorkspace: target.inside });
+    },
+
+    async delete_file(args) {
+      const target = resolvePath(args.path, { allowOutside: true });
+      if (target.error) return `Hiba: ${target.error}`;
+      if (target.abs === workspace || isInside(workspace, target.abs)) return 'Hiba: a munkaterület nem törölhető.';
+      if (!fs.existsSync(target.abs)) return `Hiba: nincs ilyen fájl: ${args.path}`;
+      const stat = fs.statSync(target.abs);
+      if (stat.isDirectory()) return 'Hiba: mappát nem törölhetsz ezzel az eszközzel.';
+      const perm = await ensureWriteAccess(target.abs, 'Fájl törlése');
+      if (!perm.ok) return `Hiba: ${perm.error}`;
+      try { fs.unlinkSync(target.abs); } catch (err) { return `Hiba: ${err.message}`; }
+      emit('files:changed', { agentId: agent.id });
+      return `Törölve: ${target.inside ? target.rel : target.abs}`;
+    },
+
+    async search_files(args) {
+      const query = String(args.query || '').trim();
+      if (!query) return 'Hiba: adj meg keresett szót.';
+      let roots;
+      if (args.root) {
+        const rootPath = resolveUserPath(args.root, workspace);
+        if (!fs.existsSync(rootPath)) return `Hiba: nincs ilyen mappa: ${rootPath}`;
+        const perm = await ensureReadAccess(rootPath, 'Keresési engedély');
+        if (!perm.ok) return `Hiba: ${perm.error}`;
+        roots = [rootPath];
+      } else {
+        const access = agent.access || { mode: 'workspace', folders: [] };
+        if (access.mode === 'computer') roots = [require('os').homedir()];
+        else roots = allowedRoots();
+      }
+      const { results, scanned, timedOut } = searchFiles({ roots, query, content: !!args.content, maxResults: 60, timeLimitMs: 9000 });
+      if (!results.length) return `Nem találtam „${query}” nevű fájlt. Átnézett fájlok: ${scanned}. Keresési gyökerek: ${roots.join(', ')}`;
+      const lines = results.map((r) => `${r.match === 'content' ? '[tartalom] ' : ''}${r.path} (${formatBytes(r.size)})`);
+      return `Találatok (${results.length}${timedOut ? ', az időkeret lejárt' : ''}):\n${lines.join('\n')}\n\nKeresési gyökerek: ${roots.join(', ')}`;
+    },
+
+    async import_file(args) {
+      const src = resolveUserPath(args.path, workspace);
+      if (!fs.existsSync(src)) return `Hiba: nincs ilyen fájl: ${src}`;
+      const stat = fs.statSync(src);
+      if (!stat.isFile()) return 'Hiba: csak fájl importálható.';
+      const perm = await ensureReadAccess(src);
+      if (!perm.ok) return `Hiba: ${perm.error}`;
+      const uploads = path.join(workspace, 'uploads');
+      fs.mkdirSync(uploads, { recursive: true });
+      const base = safeName(path.basename(src));
+      let destName = base;
+      let i = 1;
+      while (fs.existsSync(path.join(uploads, destName))) {
+        const ext = path.extname(base);
+        destName = `${path.basename(base, ext)}-${i++}${ext}`;
+      }
+      fs.copyFileSync(src, path.join(uploads, destName));
+      emit('files:changed', { agentId: agent.id });
+      const rel = `uploads/${destName}`;
+      emitPanel('files', { path: rel, reason: 'file-imported' });
+      return JSON.stringify({ ok: true, path: rel, source: src, bytes: stat.size });
+    },
+
+    async run_shell(args) {
+      const command = String(args.command || '').trim();
+      if (!command) return 'Hiba: üres parancs.';
+      const cwd = args.cwd ? resolveUserPath(args.cwd, workspace) : workspace;
+      if (!fs.existsSync(cwd)) return `Hiba: nincs ilyen munkakönyvtár: ${cwd}`;
+      const timeoutMs = Math.min(Math.max(Number(args.timeout || 60) * 1000, 1000), 300000);
+      const remembered = store.isCommandRemembered(agent.id, command, cwd);
+      if (!remembered) {
+        const approval = await requestApproval({
+          kind: 'shell',
+          title: 'Parancs futtatása',
+          agentId: agent.id,
+          command,
+          cwd,
+          visible: !!args.visible,
+          detail: `A(z) ${agent.name} parancsot futtatna a gépeden.`,
+          allowRememberCommand: true
+        });
+        if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a parancs futtatását.';
+        if (approval.remember) store.rememberCommand(agent.id, command, cwd);
+      }
+      const { runShellCommand } = require('./shell');
+      const result = await runShellCommand({
+        command, cwd, timeout: timeoutMs, visible: !!args.visible, signal,
+        onOutput: (chunk) => emit('shell:output', { runId, toolCallId: currentToolCallId, chunk: chunk.slice(0, 4000) })
+      });
+      const parts = [`Kilépési kód: ${result.code}`];
+      if (result.visible) parts.push(result.output);
+      else if (result.error) parts.push(`Hiba: ${result.error}`);
+      else {
+        parts.push(result.output ? `Kimenet:\n${result.output}` : '(nincs kimenet)');
+        if (result.timedOut) parts.push(result.note || 'Időtúllépés.');
+        if (result.truncated) parts.push('(A kimenet csonkolva.)');
+      }
+      return parts.join('\n');
+    },
+
+    async open_app(args) {
+      const target = String(args.target || '').trim();
+      if (!target) return 'Hiba: üres cél.';
+      const approval = await requestApproval({
+        kind: 'open',
+        title: 'Alkalmazás vagy fájl megnyitása',
+        agentId: agent.id,
+        target,
+        detail: `A(z) ${agent.name} megnyitná a gépeden: ${target}`
+      });
+      if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a megnyitást.';
+      const { openTarget } = require('./shell');
+      const res = await openTarget(target);
+      return res.ok ? `Elindítva: ${target}` : `Hiba: ${res.error}`;
+    },
+
+    async web_search(args) {
+      const res = await web.webSearch(args.query, { maxResults: args.max_results });
+      currentToolCallId = null;
+      return web.formatSearchResult(res);
+    },
+    async web_fetch(args) {
+      const res = await web.webFetch(args.url, { maxChars: args.max_chars });
+      currentToolCallId = null;
+      return web.formatFetchResult(res);
+    },
+    async browser(args) {
+      if (!agent.capabilities?.browser) return 'Hiba: ennek az ügynöknek nincs böngészője.';
+      const action = args.action;
+      let url = args.url ? String(args.url).trim() : '';
+      if (url && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) && !url.startsWith('localhost')) {
+        url = /^[\w.-]+\.[a-z]{2,}(\/.*)?$/i.test(url) ? `https://${url}` : `https://www.google.com/search?q=${encodeURIComponent(url)}`;
+      }
+      const payload = { agentId: agent.id, action, url, tabId: args.tabId || null, selector: args.selector || null, text: args.text ?? null, direction: args.direction || 'down', submit: !!args.submit };
+      let result;
+      try {
+        result = await rpc('browser:action', payload);
+      } catch (err) {
+        return `Hiba: a böngészőművelet nem sikerült: ${err.message}`;
+      }
+      if (!result || result.error) return `Hiba: ${result?.error || 'ismeretlen böngészőhiba'}`;
+      if (action === 'screenshot' && result.dataUrl) {
+        const b64 = result.dataUrl.replace(/^data:image\/\w+;base64,/, '');
+        const dir = path.join(workspace, 'screenshots');
+        fs.mkdirSync(dir, { recursive: true });
+        const name = `browser-${Date.now()}.png`;
+        fs.writeFileSync(path.join(dir, name), Buffer.from(b64, 'base64'));
+        emit('files:changed', { agentId: agent.id });
+        emitPanel('files', { path: `screenshots/${name}`, reason: 'browser-screenshot' });
+        return JSON.stringify({ ok: true, path: `screenshots/${name}`, url: result.url || '' });
+      }
+      if (action === 'read' || action === 'navigate') {
+        emit('browser:changed', { agentId: agent.id });
+      }
+      return JSON.stringify(result);
+    },
+
+    async screen_screenshot(args) {
+      if (!agent.capabilities?.screen) return 'Hiba: ennek az ügynöknek nincs képernyő-hozzáférése.';
+      const approval = await requestApproval({ kind: 'screen', title: 'Képernyőkép készítése', agentId: agent.id, command: 'screen_screenshot', detail: `A(z) ${agent.name} képernyőképet készítene a gépedről.` });
+      if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a képernyőkép készítését.';
+      const screentools = require('./screentools');
+      const shot = await screentools.screenshot({ displayIndex: Number(args.display) || 0 });
+      const dir = path.join(workspace, 'screenshots');
+      fs.mkdirSync(dir, { recursive: true });
+      const name = `screen-${Date.now()}.png`;
+      fs.writeFileSync(path.join(dir, name), shot.png);
+      emit('files:changed', { agentId: agent.id });
+      emitPanel('files', { path: `screenshots/${name}`, reason: 'screen-screenshot' });
+      return JSON.stringify({
+        ok: true, path: `screenshots/${name}`, width: shot.width, height: shot.height,
+        screenWidth: shot.screenWidth, screenHeight: shot.screenHeight,
+        note: 'A kattintás (x, y) koordinátái a képernyő képpontjaiban (screenWidth × screenHeight) értendők.', image: true
+      });
+    },
+
+    async screen_click(args) {
+      if (!agent.capabilities?.screen) return 'Hiba: ennek az ügynöknek nincs képernyő-hozzáférése.';
+      const x = Number(args.x); const y = Number(args.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return 'Hiba: hiányzó vagy hibás koordináta.';
+      const approval = await requestApproval({ kind: 'screen', title: 'Kattintás a képernyőn', agentId: agent.id, command: `screen_click ${Math.round(x)},${Math.round(y)}`, detail: `A(z) ${agent.name} kattintana a képernyőn: (${Math.round(x)}, ${Math.round(y)}) ${args.button || 'left'}${args.double ? ' (dupla)' : ''}.` });
+      if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a kattintást.';
+      const screentools = require('./screentools');
+      const res = await screentools.click({ x, y, button: args.button || 'left', double: !!args.double });
+      return res.ok ? JSON.stringify({ ok: true, clicked: [Math.round(x), Math.round(y)] }) : `Hiba: ${res.error}`;
+    },
+
+    async screen_type(args) {
+      if (!agent.capabilities?.screen) return 'Hiba: ennek az ügynöknek nincs képernyő-hozzáférése.';
+      const text = String(args.text || '');
+      if (!text) return 'Hiba: üres szöveg.';
+      const approval = await requestApproval({ kind: 'screen', title: 'Szöveg beírása', agentId: agent.id, command: 'screen_type', detail: `A(z) ${agent.name} beírná ezt a szöveget az aktív ablakba: „${text.slice(0, 160)}${text.length > 160 ? '…' : ''}”` });
+      if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a gépelést.';
+      const screentools = require('./screentools');
+      const res = await screentools.typeText(text);
+      return res.ok ? JSON.stringify({ ok: true, typed: text.length }) : `Hiba: ${res.error}`;
+    },
+
+    async screen_key(args) {
+      if (!agent.capabilities?.screen) return 'Hiba: ennek az ügynöknek nincs képernyő-hozzáférése.';
+      const key = String(args.key || '').trim();
+      if (!key) return 'Hiba: üres billentyű.';
+      const approval = await requestApproval({ kind: 'screen', title: 'Billentyű lenyomása', agentId: agent.id, command: `screen_key ${key}`, detail: `A(z) ${agent.name} lenyomná ezt a billentyűt: ${key}` });
+      if (!approval || !approval.approved) return 'A felhasználó nem engedélyezte a billentyű lenyomását.';
+      const screentools = require('./screentools');
+      const res = await screentools.pressKey(key);
+      return res.ok ? JSON.stringify({ ok: true, key }) : `Hiba: ${res.error}`;
+    },
+
+    async request_secret(args) {
+      if (!agent.capabilities?.secrets) return 'Hiba: ennek az ügynöknek nincs titokkezelése.';
+      const kind = ['password', 'card', 'text'].includes(args.kind) ? args.kind : 'text';
+      let targetWcId = null;
+      try { targetWcId = await getActiveBrowserTarget(agent.id); } catch (_) { targetWcId = null; }
+      const res = await requestSecret({
+        agentId: agent.id,
+        label: String(args.label || 'Titok'),
+        kind,
+        reason: String(args.reason || ''),
+        selectors: args.selectors && typeof args.selectors === 'object' ? args.selectors : null,
+        targetWcId
+      });
+      if (!res || res.status === 'cancelled') return 'A felhasználó megszakította a titok megadását. Ne kérdezz tovább utána; ajánld fel, hogy később újra megpróbáljuk.';
+      if (res.status === 'filled') return `A felhasználó biztonságosan megadta a titkot, elmentettem (azonosító: ${res.id}), és ki is töltöttem az oldalra. Az értékét nem látom és nem is látod.`;
+      if (res.status === 'fill-failed') return `A titkot elmentettem (azonosító: ${res.id}), de a kitöltés nem sikerült (${res.error || 'nem találtam a mezőt'}). A felhasználó kézzel beírhatja, vagy megpróbálhatod a fill_secret eszközzel más selectorokkal.`;
+      return `A titkot a felhasználó biztonságosan elmentette (azonosító: ${res.id}). Az értékét nem látod.`;
+    },
+
+    async fill_secret(args) {
+      if (!agent.capabilities?.secrets) return 'Hiba: ennek az ügynöknek nincs titokkezelése.';
+      const found = vault.getSecretFields(args.secretId);
+      if (!found) return 'Hiba: nincs ilyen titok azonosító. Használd a list_secrets eszközt.';
+      let targetWcId = null;
+      try { targetWcId = await getActiveBrowserTarget(agent.id); } catch (_) { targetWcId = null; }
+      if (!targetWcId) return 'Hiba: nincs nyitott böngészőlap, ahova kitölthetném. Előbb nyiss meg egy oldalt.';
+      const selectors = args.selectors || found.entry.selectors || null;
+      const res = await context.fillSecretInPage({ targetWcId, fields: found.fields, selectors, kind: found.entry.kind });
+      return res.ok ? 'A titok ki lett töltve az aktív oldalra. Az értékét nem látod.' : `Hiba: a kitöltés nem sikerült: ${res.error}`;
+    },
+
+    async list_secrets() {
+      const list = vault.listSecrets();
+      if (!list.length) return 'A biztonságos tároló üres.';
+      return list.map((s) => `- ${s.id} · ${s.label} (${s.kind})`).join('\n');
+    },
+
+    async note_create(args) {
+      if (!agent.capabilities?.notes) return 'Hiba: nincs jegyzetfüzet-hozzáférés.';
+      let folderId = null;
+      const notesState = store.getNotesState();
+      if (args.folder) {
+        let folder = notesState.folders.find((f) => f.name.toLowerCase() === String(args.folder).toLowerCase());
+        if (!folder) folder = store.createNoteFolder(String(args.folder));
+        folderId = folder.id;
+      }
+      const note = store.createNote({ title: args.title, body: args.body, folderId, agentId: agent.id });
+      emit('notes:changed', { action: 'created', noteId: note.id });
+      emitPanel('notes', { noteId: note.id, reason: 'note-created' });
+      return JSON.stringify({ ok: true, id: note.id, title: note.title });
+    },
+
+    async kb_search(args) {
+      const res = kb.search({ query: args.query, limit: args.limit || 5 });
+      return kb.formatSearchResult(res);
+    },
+
+    async fk_list(args) {
+      const q = String(args.query || '').trim();
+      const files = q ? fk.search(q, 30) : fk.list();
+      if (!files.length) return q ? `A Fájltudásban nincs találat erre: „${q}”.` : 'A közös Fájltudás jelenleg üres.';
+      return files.map((f) => `- ${f.path} (${fk.humanSize(f.size)}${f.kind === 'text' ? ', szöveg' : f.kind === 'image' ? ', kép' : f.kind === 'pdf' ? ', PDF' : ''})${f.snippet && f.where === 'content' ? `\n  …${f.snippet}…` : ''}`).join('\n');
+    },
+
+    async fk_read(args) {
+      const file = fk.readForTool(args.path);
+      if (file.kind === 'text') {
+        return `Fájl: ${file.path} (${fk.humanSize(file.size)})\n---\n${file.text || '(üres fájl)'}`;
+      }
+      if (file.kind === 'image' && file.dataUrl) {
+        return `Fájl: ${file.path} – kép (${fk.humanSize(file.size)}). A kép a felhasználó Fájltudás panelén megnyitható; a tartalmát szövegként nem tudod beolvasni, de az ocr_file eszközzel kiolvashatod a szövegét, ha a fájl a munkaterületen van.`;
+      }
+      if (file.kind === 'pdf') return `Fájl: ${file.path} – PDF (${fk.humanSize(file.size)}). A szövegét az ocr_file eszközzel olvashatod ki.`;
+      return `Fájl: ${file.path} – ${file.note || 'bináris fájl, szövegként nem olvasható.'}`;
+    },
+
+    async fk_write(args) {
+      const file = fk.write(args.path, args.content === undefined ? '' : args.content);
+      emit('fk:changed', { action: 'ai-write', path: file.path, agentId: agent.id });
+      return `Elmentve a Fájltudásba: ${file.path} (${fk.humanSize(file.size)}). A fájl minden TreeBit és TreeByte chat számára elérhető, és a felhasználó a Fájltudás panelen látja.`;
+    },
+
+    async editor_list() {
+      const docs = ed.list();
+      if (!docs.length) return 'A „+ File” szerkesztőben jelenleg nincs nyitott dokumentum. A felhasználó a jobb oldali vagy a bal oldali „+ File” gombbal nyithat újat; te az editor_write eszközzel (name megadásával) hozhatsz létre újat.';
+      return docs.map((d) => `- ${d.id} · „${d.name}” · ${d.lines} sor · ${d.path ? d.path : 'még nincs mentve'}${d.dirty ? ' · MENTETLEN változás' : ' · mentve'}`).join('\n');
+    },
+
+    async editor_read(args) {
+      const doc = resolveEditorDoc(args.id);
+      if (!doc) return `Hiba: nincs ilyen dokumentum a szerkesztőben (${args.id || 'nincs azonosító'}). Nyitott dokumentumok: ${ed.list().map((d) => `${d.id} (${d.name})`).join(', ') || 'nincs'}.`;
+      const lines = doc.content.split('\n');
+      const total = lines.length;
+      let s = Math.max(1, Number(args.start_line) || 1);
+      let e = Math.min(total, Number(args.end_line) || total);
+      if (e < s) return `Hiba: az end_line (${args.end_line}) kisebb, mint a start_line (${args.start_line}). A dokumentum ${total} soros.`;
+      const width = String(e).length;
+      const body = lines.slice(s - 1, e).map((l, i) => `${String(s + i).padStart(width, ' ')}| ${l}`).join('\n');
+      const head = `Dokumentum: „${doc.name}” (id: ${doc.id}) · ${total} sor · ${doc.path ? 'út: ' + doc.path : 'még nincs mentve'}${doc.dirty ? ' · mentetlen változás' : ''}`;
+      const tail = (s > 1 || e < total) ? `\n--- (${s}–${e}. sor a ${total}-ból; a többiért add meg a start_line / end_line mezőt)` : '';
+      return `${head}\n---\n${body || '(üres)'}${tail}`;
+    },
+
+    async editor_edit(args) {
+      const doc = resolveEditorDoc(args.id);
+      if (!doc) return `Hiba: nincs ilyen dokumentum a szerkesztőben (${args.id || 'nincs azonosító'}). Nyitott dokumentumok: ${ed.list().map((d) => `${d.id} (${d.name})`).join(', ') || 'nincs'}.`;
+      let res;
+      if (args.find !== undefined && args.find !== null && args.find !== '') res = ed.editFind(doc.id, { find: args.find, replace: args.replace, all: !!args.all, occurrence: args.occurrence });
+      else if (args.start_line !== undefined && args.start_line !== null && args.start_line !== '') res = ed.editLines(doc.id, { start_line: args.start_line, end_line: args.end_line, new_text: args.new_text });
+      else return 'Hiba: adj meg vagy „find” + „replace” mezőt, vagy „start_line” (+ „end_line”) + „new_text” mezőt.';
+      if (!res.ok) return `Hiba: ${res.error}`;
+      emit('editor:changed', { reason: 'ai', docId: doc.id, doc: res.doc });
+      const st = ed.changeSummary(doc.id);
+      const what = res.mode === 'find' ? `${res.replacements} szövegrész lecserélve` : `${res.start}–${res.end}. sor lecserélve (${res.removed} sor helyett ${res.added} sor)`;
+      return `Kész: a(z) „${doc.name}” dokumentum célzottan módosítva – ${what}. A mentett állapothoz képest: +${st.added} / −${st.removed} sor. A többi sor érintetlen. ${st.dirty ? 'A változás még nincs lemezre mentve (a felhasználó látja a Változások nézetben, és Ctrl+S-sel menthet).' : 'A dokumentum mentett állapotban van.'} A változás visszavonható (Ctrl+Z).`;
+    },
+
+    async editor_write(args) {
+      const content = args.content === undefined || args.content === null ? '' : String(args.content);
+      if (args.id) {
+        const doc = resolveEditorDoc(args.id);
+        if (!doc) return `Hiba: nincs ilyen dokumentum a szerkesztőben (${args.id}). Nyitott dokumentumok: ${ed.list().map((d) => `${d.id} (${d.name})`).join(', ') || 'nincs'}.`;
+        const res = ed.writeAll(doc.id, content);
+        emit('editor:changed', { reason: 'ai', docId: doc.id, doc: res.doc });
+        return `Kész: a(z) „${doc.name}” dokumentum teljes tartalma lecserélve (${ed.countLines(res.doc.content)} sor). A változás visszavonható (Ctrl+Z). ${doc.path ? 'A fájl nincs automatikusan lemezre mentve – a felhasználó Ctrl+S-sel vagy kérésre az editor_save eszközzel mentheti.' : 'A dokumentumnak még nincs útvonala: a felhasználó „Mentés másként” ablakban adhatja meg, hová kerüljön.'}`;
+      }
+      const created = ed.create({ name: args.name || 'uj-dokumentum.txt', content });
+      emit('editor:changed', { reason: 'ai', docId: created.id, doc: created });
+      return `Új dokumentum létrehozva a „+ File” szerkesztőben: „${created.name}” (id: ${created.id}), ${ed.countLines(created.content)} sor. A felhasználó látja a szerkesztő panelen, és „Mentés másként” ablakban mentheti a gépre.`;
+    },
+
+    async editor_save(args) {
+      const doc = resolveEditorDoc(args.id);
+      if (!doc) return `Hiba: nincs ilyen dokumentum a szerkesztőben (${args.id || 'nincs azonosító'}). Nyitott dokumentumok: ${ed.list().map((d) => `${d.id} (${d.name})`).join(', ') || 'nincs'}.`;
+      const target = args.path ? String(args.path).trim() : '';
+      const res = target ? ed.saveAs(doc.id, target, { force: !!args.overwrite }) : ed.save(doc.id, { force: !!args.overwrite });
+      if (!res.ok) return `Hiba: ${res.error}`;
+      emit('editor:changed', { reason: 'save', docId: doc.id, doc: res.doc });
+      return `Elmentve a lemezre: ${res.doc.path} (${ed.countLines(res.doc.content)} sor, ${res.doc.content.length} karakter).`;
+    },
+    async send_message(args) {
+      // A köztes üzenetet a futtató (agent-runner) közvetlenül a chatbe teszi; ide csak külön hívásnál kerül.
+      const text = String(args.text || '').trim();
+      return text ? 'Az üzenet megjelent a felhasználó chatjében.' : 'Hiba: a send_message „text” mezője üres.';
+    },
+    async note_search(args) {
+      const q = String(args.query || '').toLowerCase().trim();
+      const notes = store.getNotesState().notes
+        .filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q))
+        .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+        .slice(0, 20);
+      if (!notes.length) return 'Nincs találat a jegyzetek között.';
+      return notes.map((n) => `- ${n.id} · ${n.title} (${n.updatedAt.slice(0, 16).replace('T', ' ')})`).join('\n');
+    },
+
+    async note_read(args) {
+      const note = store.getNotesState().notes.find((n) => n.id === args.id);
+      if (!note) return 'Hiba: nincs ilyen jegyzet.';
+      return `# ${note.title}\n\n${note.body}`;
+    },
+
+    async note_update(args) {
+      const note = store.getNotesState().notes.find((n) => n.id === args.id);
+      if (!note) return 'Hiba: nincs ilyen jegyzet. Használd a note_search eszközt.';
+      const patch = {};
+      if (args.title !== undefined) patch.title = args.title;
+      if (args.body !== undefined) patch.body = args.body;
+      if (args.append !== undefined) patch.body = `${note.body}${note.body.endsWith('\n') || !note.body ? '' : '\n'}${args.append}`;
+      const updated = store.updateNote(note.id, patch);
+      emit('notes:changed', { action: 'updated', noteId: note.id });
+      emitPanel('notes', { noteId: note.id, reason: 'note-updated' });
+      return JSON.stringify({ ok: true, id: updated.id, title: updated.title });
+    },
+
+    async memory_add(args) {
+      if (!agent.capabilities?.memory) return 'Hiba: nincs memóriahozzáférés.';
+      const fact = String(args.fact || '').trim();
+      if (!fact) return 'Hiba: üres memóriaelem.';
+      const current = store.getAgent(agent.id);
+      const memory = [...(current.memory || []), { id: store.uid('mem'), text: fact.slice(0, 1000), createdAt: store.now(), updatedAt: store.now() }];
+      store.updateAgent(agent.id, { memory });
+      emit('agents:changed');
+      return `Elmentve a memóriába (${memory.length} elem).`;
+    },
+
+    async memory_update(args) {
+      const current = store.getAgent(agent.id);
+      const memory = (current.memory || []).map((m) => m.id === args.id ? { ...m, text: String(args.fact || '').slice(0, 1000), updatedAt: store.now() } : m);
+      if (!memory.some((m) => m.id === args.id)) return 'Hiba: nincs ilyen memóriaelem.';
+      store.updateAgent(agent.id, { memory });
+      emit('agents:changed');
+      return 'A memóriaelem módosítva.';
+    },
+
+    async memory_remove(args) {
+      const current = store.getAgent(agent.id);
+      const memory = (current.memory || []).filter((m) => m.id !== args.id);
+      if (memory.length === (current.memory || []).length) return 'Hiba: nincs ilyen memóriaelem.';
+      store.updateAgent(agent.id, { memory });
+      emit('agents:changed');
+      return 'A memóriaelem törölve.';
+    },
+
+    async memory_list() {
+      const current = store.getAgent(agent.id);
+      const memory = current.memory || [];
+      if (!memory.length) return 'A memóriád még üres.';
+      return memory.map((m) => `- ${m.id}: ${m.text}`).join('\n');
+    },
+
+    async task_create(args) {
+      if (!agent.capabilities?.collaboration) return 'Hiba: nincs feladattábla-hozzáférés.';
+      let assignedTo = null;
+      if (args.assignedTo) {
+        const target = resolveAgentRef(args.assignedTo);
+        if (!target) return `Hiba: nem találom az ügynököt: ${args.assignedTo}. Elérhető: ${store.listAgents().filter((a) => a.kind === 'byte').map((a) => a.name).join(', ')}`;
+        assignedTo = target.id;
+      }
+      const task = store.createTask({ title: args.title, description: args.description || '', assignedTo, createdBy: agent.id, groupId: group?.id || null, conversationId: conversation?.id || null });
+      emit('collab:changed');
+      return JSON.stringify({ ok: true, id: task.id, title: task.title, assignedTo: task.assignedTo, status: task.status });
+    },
+
+    async task_update(args) {
+      const task = store.getCollab().tasks.find((t) => t.id === args.id);
+      if (!task) return 'Hiba: nincs ilyen feladat.';
+      const patch = {};
+      for (const key of ['status', 'title', 'description', 'result']) if (args[key] !== undefined) patch[key] = args[key];
+      if (args.assignedTo !== undefined) {
+        const target = resolveAgentRef(args.assignedTo);
+        if (!target) return `Hiba: nem találom az ügynököt: ${args.assignedTo}`;
+        patch.assignedTo = target.id;
+      }
+      const updated = store.updateTask(task.id, patch);
+      emit('collab:changed');
+      return JSON.stringify({ ok: true, id: updated.id, status: updated.status, assignedTo: updated.assignedTo });
+    },
+
+    async task_list(args) {
+      let tasks = [...store.getCollab().tasks];
+      if (args.status) tasks = tasks.filter((t) => t.status === args.status);
+      if (args.assignedTo) {
+        const target = resolveAgentRef(args.assignedTo);
+        if (!target) return 'Hiba: ismeretlen ügynök.';
+        tasks = tasks.filter((t) => t.assignedTo === target.id);
+      }
+      if (!tasks.length) return 'A feladattábla üres (a szűréssel).';
+      return tasks.slice(0, 40).map((t) => {
+        const who = store.getAgent(t.assignedTo);
+        return `- ${t.id} [${t.status}] ${t.title}${who ? ' → ' + who.name : ''}${t.description ? '\n  ' + t.description.slice(0, 300) : ''}${t.result ? '\n  Eredmény: ' + t.result.slice(0, 300) : ''}`;
+      }).join('\n');
+    },
+
+    async handoff_task(args) {
+      if (!agent.capabilities?.collaboration) return 'Hiba: nincs együttműködési hozzáférés.';
+      const target = resolveAgentRef(args.toAgent);
+      if (!target) return `Hiba: nem találom az ügynököt: ${args.toAgent}. Elérhető Byte-ok: ${store.listAgents().filter((a) => a.kind === 'byte').map((a) => a.name).join(', ')}`;
+      if (target.id === agent.id) return 'Hiba: saját magadnak nem tudsz feladatot átadni. Használd a task_create eszközt.';
+      if (target.kind !== 'byte') return `Hiba: ${target.name} egy TreeBit, nem tud önálló feladatot átvenni. Válassz TreeByte ügynököt.`;
+      const task = store.createTask({ title: args.title, description: args.instruction, assignedTo: target.id, createdBy: agent.id, groupId: group?.id || null, conversationId: conversation?.id || null });
+      store.addAgentMessage({ from: agent.id, to: target.id, body: `Átadott feladat: ${args.title}\n\n${args.instruction}`, taskId: task.id });
+      emit('collab:changed');
+      return `A feladatot átadtam ${target.name} részére (${task.id}). A közös táblán „Teendő” állapotban van; a felhasználó a Feladatok panelen a „Futtatás” gombbal indíthatja.`;
+    },
+
+    async message_agent(args) {
+      if (!agent.capabilities?.collaboration) return 'Hiba: nincs üzenetküldési hozzáférés.';
+      const target = resolveAgentRef(args.toAgent);
+      if (!target) return `Hiba: nem találom az ügynököt: ${args.toAgent}`;
+      if (target.id === agent.id) return 'Hiba: magadnak nem küldhetsz üzenetet.';
+      const msg = store.addAgentMessage({ from: agent.id, to: target.id, body: args.message, taskId: args.taskId || null });
+      emit('collab:changed');
+      return `Az üzenetet eljuttattam ${target.name} részére (${msg.id}).`;
+    },
+
+    async share_page(args) {
+      if (!agent.capabilities?.collaboration) return 'Hiba: nincs megosztási hozzáférés.';
+      let target = null;
+      if (args.toAgent) {
+        target = resolveAgentRef(args.toAgent);
+        if (!target) return `Hiba: nem találom az ügynököt: ${args.toAgent}`;
+      }
+      const page = store.addSharedPage({ url: args.url, title: args.title || args.url, note: args.note || '', sharedBy: agent.id, toAgent: target?.id || null });
+      if (target) store.addAgentMessage({ from: agent.id, to: target.id, body: `Megosztott oldal: ${args.title || args.url}\n${args.url}${args.note ? '\n\n' + args.note : ''}` });
+      emit('collab:changed');
+      return `Az oldal bekerült a közös oldalgyűjteménybe (${page.id})${target ? `, és elküldtem ${target.name} részére` : ''}.`;
+    },
+
+    async delegate_task(args) {
+      if (!group) return 'Hiba: a delegate_task csak csoportos beszélgetésben használható.';
+      if (typeof runSubAgent !== 'function') return 'Hiba: most nem indítható csapattárs.';
+      const target = resolveAgentRef(args.toAgent);
+      if (!target) return `Hiba: nem találom a csapattársat: ${args.toAgent}. Csoporttagok: ${(group.memberIds || []).map((id) => store.getAgent(id)?.name).filter(Boolean).join(', ')}`;
+      if (!group.memberIds.includes(target.id)) return `Hiba: ${target.name} nem tagja a(z) ${group.name} csoportnak.`;
+      if (target.id === agent.id) return 'Hiba: saját magadnak nem delegálhatsz.';
+      if (target.kind !== 'byte') return `Hiba: ${target.name} egy TreeBit, csak beszélgetni tud, önálló részfeladatot nem tud végrehajtani.`;
+      const task = store.createTask({ title: args.title || `Részfeladat: ${target.name}`, description: args.instruction, assignedTo: target.id, createdBy: agent.id, groupId: group.id, conversationId: conversation?.id || null, status: 'doing' });
+      emit('collab:changed');
+      emit('group:delegate', { groupId: group.id, conversationId: conversation?.id, from: agent.id, to: target.id, instruction: args.instruction, taskId: task.id });
+      try {
+        const result = await runSubAgent({ agent: target, instruction: args.instruction, group, conversation, parentAgent: agent, taskId: task.id });
+        const text = String(result?.text || '(nincs válasz)');
+        store.updateTask(task.id, { status: 'done', result: text.slice(0, 6000) });
+        emit('collab:changed');
+        return `${target.name} elvégezte a részfeladatot. A válasza:\n\n${text}`;
+      } catch (err) {
+        store.updateTask(task.id, { status: 'todo', result: `Hiba: ${err.message}` });
+        emit('collab:changed');
+        return `Hiba: ${target.name} részfeladata nem sikerült: ${err.message}`;
+      }
+    }
+,
+
+    /* ------------------- helyzet, időjárás, útvonal, árfolyam, diagram ------------------- */
+
+    async get_location() {
+      const r = await place.resolveForAgent({ agentId: agent.id, agentName: agent.name, reason: 'helyzethez kötött válaszhoz (időjárás, útvonaltervezés)' });
+      if (!r.ok) return r.error;
+      const p = r.place;
+      const text = `A felhasználó helyzete: ${p.label} (szélesség ${p.lat}, hosszúság ${p.lon}) – forrás: ${p.sourceLabel || p.source}.`;
+      return withCard(text, { type: 'place', place: { label: p.label, lat: p.lat, lon: p.lon, source: p.source, sourceLabel: p.sourceLabel || '' }, updatedAt: new Date().toISOString() });
+    },
+
+    async weather_forecast(args) {
+      const days = Math.max(1, Math.min(7, Number(args.days) || 5));
+      let target = null;
+      let sourceLabel = '';
+      const placeName = String(args.place || '').trim();
+      const hasCoords = args.lat !== undefined && args.lat !== null && args.lon !== undefined && args.lon !== null && Number.isFinite(Number(args.lat)) && Number.isFinite(Number(args.lon));
+      if (placeName) {
+        const results = await geo.geocode(placeName, { count: 1 });
+        if (!results.length) return `Hiba: nem találom ezt a helyet: „${placeName}”. Próbáld a város nevét (pl. Budapest, Bécs).`;
+        const g = results[0];
+        target = { label: [g.name, g.country].filter(Boolean).join(', '), lat: g.lat, lon: g.lon, source: 'manual' };
+        sourceLabel = 'megadott hely';
+      } else if (hasCoords) {
+        target = { label: `${Number(args.lat)}, ${Number(args.lon)}`, lat: Number(args.lat), lon: Number(args.lon), source: 'manual' };
+        sourceLabel = 'megadott koordináta';
+      } else {
+        const r = await place.resolveForAgent({ agentId: agent.id, agentName: agent.name, reason: 'időjárás-előrejelzéshez a pontos helyzeted alapján' });
+        if (!r.ok) return r.error;
+        target = r.place;
+        sourceLabel = r.place.sourceLabel || '';
+      }
+      let fc = await weather.forecast({ lat: target.lat, lon: target.lon, days, place: target });
+      if (!fc.ok) {
+        // nincs internet: egyértelműen minta adatként jelölt kártya, hogy a felület így is kipróbálható legyen
+        fc = weather.sample({ place: { label: target.label, lat: target.lat, lon: target.lon, source: target.source } });
+        sourceLabel = 'minta hely';
+      }
+      fc.place = { label: target.label || (fc.place && fc.place.label) || '', lat: target.lat, lon: target.lon, source: target.source, sourceLabel };
+      return withCard(weather.summary(fc), weather.cardFromForecast(fc, { sourceLabel }));
+    },
+
+    async route_plan(args) {
+      const toName = String(args.to || '').trim();
+      if (toName.length < 2) return 'Hiba: add meg a célhelyet (to), pl. "Bécs".';
+      const mode = geo.MODE_LABEL[args.mode] ? args.mode : 'driving';
+      const toRes = await geo.geocode(toName, { count: 1 });
+      if (!toRes.length) return `Hiba: nem találom a célt: „${toName}”. Próbáld a város nevét (pl. Bécs, Budapest).`;
+      const to = { label: [toRes[0].name, toRes[0].country].filter(Boolean).join(', '), lat: toRes[0].lat, lon: toRes[0].lon, sourceLabel: 'megadott hely' };
+      let from;
+      const fromName = String(args.from || '').trim();
+      if (fromName) {
+        const fr = await geo.geocode(fromName, { count: 1 });
+        if (!fr.length) return `Hiba: nem találom a kiindulóhelyet: „${fromName}”.`;
+        from = { label: [fr[0].name, fr[0].country].filter(Boolean).join(', '), lat: fr[0].lat, lon: fr[0].lon, sourceLabel: 'megadott hely' };
+      } else {
+        const r = await place.resolveForAgent({ agentId: agent.id, agentName: agent.name, reason: 'innen induló útvonaltervezéshez' });
+        if (!r.ok) return r.error;
+        from = { label: r.place.label, lat: r.place.lat, lon: r.place.lon, sourceLabel: r.place.sourceLabel || '' };
+      }
+      const rt = await geo.route({ from, to, mode });
+      const url = geo.mapsUrl({ from, to, mode });
+      const modeLabel = geo.MODE_LABEL[mode];
+      const dur = rt.durationMin >= 60 ? `${Math.floor(rt.durationMin / 60)} óra ${rt.durationMin % 60} perc` : `${rt.durationMin} perc`;
+      const lines = [
+        `Útvonal: ${from.label} → ${to.label}`,
+        `Közlekedés: ${modeLabel}`,
+        `Távolság: ${rt.distanceKm} km`,
+        `Becsült menetidő: ${dur}${mode === 'transit' ? ' (tömegközlekedéssel; az autós útvonal alapján becsülve)' : ''}`,
+        rt.approx ? 'A távolság és az idő légvonalból becsült (az útvonalszolgáltatás most nem érhető el).' : 'Az útvonal adatai: OSRM.',
+        `Google Maps útvonal: ${url}`
+      ];
+      return withCard(lines.join('\n'), { type: 'route', from, to, mode, modeLabel, distanceKm: rt.distanceKm, durationMin: rt.durationMin, durationText: dur, approx: !!rt.approx, googleUrl: url, source: rt.approx ? 'becslés' : 'OSRM' });
+    },
+
+    async fx_rates(args) {
+      const base = String(args.base || 'EUR').trim().toUpperCase() || 'EUR';
+      let symbols = args.symbols;
+      if (typeof symbols === 'string') symbols = symbols.split(/[\s,;]+/);
+      if (!Array.isArray(symbols) || !symbols.length) symbols = ['HUF', 'USD'];
+      const days = Math.max(1, Math.min(365, Number(args.days) || 14));
+      const data = await rates.fx({ base, symbols, days });
+      if (!data.ok) return `Hiba: ${data.error}`;
+      if (!data.series.dates || !data.series.dates.length) {
+        // ha az idősor nem érhető el, az aznapi árfolyamból egy pontból álló diagram készül
+        const syms = Object.keys(data.rates || {});
+        data.series = { dates: [data.date], values: Object.fromEntries(syms.map((s) => [s, [data.rates[s]]])) };
+      }
+      const text = `${rates.summary(data)}\n\n${rates.markdownTable(data)}`;
+      return withCard(text, { type: 'chart', spec: rates.chartSpec(data) });
+    },
+
+    async make_chart(args) {
+      const rawLabels = Array.isArray(args.labels) ? args.labels : String(args.labels || '').split(/[;,]/);
+      const labels = rawLabels.map((x) => String(x === null || x === undefined ? '' : x).trim()).filter((x) => x !== '').slice(0, 60);
+      if (!labels.length) return 'Hiba: a diagramhoz legalább egy címke (labels) kell, pl. ["jan","feb","már"].';
+      let seriesIn = args.series;
+      if (typeof seriesIn === 'string') { try { seriesIn = JSON.parse(seriesIn); } catch (_) { seriesIn = null; } }
+      if (Array.isArray(args.values) && !Array.isArray(seriesIn)) seriesIn = [{ name: args.seriesName || 'Érték', values: args.values }];
+      if (!Array.isArray(seriesIn)) return 'Hiba: a diagramhoz adatsor kell: series: [{ name, values: [...] }].';
+      const series = [];
+      for (const s of seriesIn.slice(0, 6)) {
+        if (!s || typeof s !== 'object' || !Array.isArray(s.values)) continue;
+        const vals = s.values.slice(0, labels.length).map((v) => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) ? n : null; });
+        if (vals.every((v) => v === null)) continue;
+        series.push({ name: String(s.name || `Sorozat ${series.length + 1}`).slice(0, 60), values: vals });
+      }
+      if (!series.length) return 'Hiba: a diagram adatsorai nem tartalmaznak számot. A values mezőben számok legyenek, pl. [10, 20, 35].';
+      const type = ['line', 'bar', 'pie'].includes(args.type) ? args.type : 'line';
+      const spec = { type, title: String(args.title || 'Diagram').slice(0, 120), subtitle: String(args.subtitle || '').slice(0, 160), labels, series, unit: String(args.unit || '').slice(0, 30), source: 'TreeAI' };
+      return withCard('Elkészült a diagram – a válasz alatt látható.', { type: 'chart', spec });
+    },
+
+    /* ------------------------- bevásárlókosár (0.2.9) --------------------- */
+
+    async shop_search(args) {
+      const query = String(args.query || '').trim();
+      if (!query) return 'Hiba: add meg a keresőszót.';
+      const max = Math.min(20, Math.max(3, Number(args.max) || 8));
+      const storeArg = String(args.store || '').trim();
+      const stores = storeArg ? shop.resolveStores(storeArg) : [];
+      const lines = [];
+      const oneStore = storeArg && !/^(mind|all|auto|mindegyik|barmelyik|bármelyik)$/i.test(storeArg);
+      if (stores.length && oneStore) {
+        for (const st of stores.slice(0, 4)) {
+          const url = shop.searchUrlFor(st, query);
+          const res = await shop.fetchHtml(url, { timeoutMs: 15000 });
+          if (!res.ok) { lines.push(`${st.name}: a keresőoldal nem érhető el (${res.error}). Kereső-URL: ${url}`); continue; }
+          const hits = shop.parseSearchResults(res.html, st, res.finalUrl || url);
+          if (!hits.length) { lines.push(`${st.name}: a keresőoldalon nem találtam kiolvasható találatot. Nyisd meg kézzel: ${url}`); continue; }
+          lines.push(`${st.name} találatok (${hits.length}):`);
+          for (const h of hits.slice(0, max)) lines.push(`- ${h.name}${h.price !== null ? ` – ${shop.formatMoney(h.price, h.currency || st.currency)}` : ''} – ${h.url}`);
+        }
+        if (lines.some((l) => / találatok \(\d+\):$/.test(l))) {
+          return `${lines.join('\n')}\n\nA termékoldal pontos adataiért (márka, készlet) hívd a shop_product eszközt, utána a basket_add-dal tedd a kosárba.`;
+        }
+      }
+      // Általános út: webkeresés (bármely áruházra működik).
+      const q = storeArg && oneStore ? `${query} ${storeArg}` : `${query} ár vásárlás`;
+      let webRes = null;
+      try { webRes = await web.webSearch(q, { maxResults: max }); } catch (_) { webRes = null; }
+      const extra = lines.length ? `${lines.join('\n')}\n\n` : '';
+      if (webRes && Array.isArray(webRes.results) && webRes.results.length) {
+        const rows = webRes.results.slice(0, max).map((r) => `- ${r.title} – ${r.url}${r.snippet ? `\n  ${String(r.snippet).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`);
+        return `${extra}Webes találatok („${q}”):\n${rows.join('\n')}\n\nA termékoldal adatait a shop_product eszközzel olvasd ki, utána a basket_add-dal tedd a kosárba. Ismert áruházak: ${shop.knownStoreList()}.`;
+      }
+      return `${extra}Nem találtam találatot. Ismert áruházak: ${shop.knownStoreList()}. Próbáld a termék pontos nevével, vagy adj meg egy termékoldal-URL-t a shop_product-hoz.`;
+    },
+
+    async shop_product(args) {
+      const url = web.normalizeUrl(args.url);
+      if (!url) return 'Hiba: érvénytelen webcím (csak http/https).';
+      const res = await shop.fetchHtml(url);
+      if (!res.ok) return `Hiba: ${res.error}`;
+      const p = shop.parseProduct(res.html, res.finalUrl || url);
+      if (!p.ok) return 'Hiba: az oldalon nem találtam termékadatot (sem név, sem ár). Lehet, hogy az oldal JavaScripttel töltődik be: nyisd meg a böngészővel, vagy add meg kézzel a nevet és az árat a basket_add-ban (name, price, brand, store).';
+      productCache.set(shop.urlKey(url), p);
+      return shop.formatProduct(p);
+    },
+
+    async basket_add(args) {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      const qty = Math.max(1, Math.min(99, Math.round(Number(args.qty) || 1)));
+      let product = null;
+      if (args.url) {
+        const url = web.normalizeUrl(args.url);
+        if (!url) return 'Hiba: érvénytelen termék-URL.';
+        const key = shop.urlKey(url);
+        product = productCache.get(key) || null;
+        if (!product) {
+          const res = await shop.fetchHtml(url);
+          if (!res.ok) return `Hiba: a termékoldal nem érhető el (${res.error}). Ha ismered az adatokat, tedd be névvel és árral: name, price, brand, store.`;
+          product = shop.parseProduct(res.html, res.finalUrl || url);
+          if (product.ok) productCache.set(key, product);
+        }
+        if (!product || !product.ok) return 'Hiba: a termékoldalról nem sikerült adatot kiolvasni. Add meg kézzel: name, price, brand, store.';
+      } else if (args.name) {
+        const st = args.store ? shop.storeByName(args.store) : null;
+        const pn = args.price === undefined || args.price === null || args.price === '' ? null : Number(args.price);
+        const storeLabel = String(args.store || '').trim();
+        product = {
+          ok: true, url: '', name: String(args.name).slice(0, 200), brand: String(args.brand || '').slice(0, 80),
+          price: Number.isFinite(pn) ? pn : null, currency: String(args.currency || (st && st.currency) || 'HUF').toUpperCase(),
+          image: '', source: 'kézzel megadva',
+          storeId: st ? st.id : ('manual:' + (storeLabel.toLowerCase() || 'unknown')),
+          storeName: st ? st.name : (storeLabel || 'Ismeretlen áruház'),
+          storeDomain: st ? st.domain : '', storeKnown: !!st, inStock: null
+        };
+      } else {
+        return 'Hiba: adj meg termék-URL-t (url) vagy terméknevet (name).';
+      }
+      const res = shop.addItem(ensureBasket(), product, qty);
+      saveBasket(res.basket);
+      const sum = shop.summarize(res.basket);
+      return withCard(shop.formatBasketText(sum, { added: res.item, merged: res.merged }), shop.basketCard(sum));
+    },
+
+    async basket_update(args) {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      const r = shop.updateQty(ensureBasket(), args.item, args.qty);
+      if (r.error) return `Hiba: ${r.error}`;
+      saveBasket(r.basket);
+      const sum = shop.summarize(r.basket);
+      const msg = r.removed ? `Töröltem a kosárból: ${r.item.name}.` : `Módosítottam a mennyiséget: ${r.item.name} → ${r.item.qty} db.`;
+      return withCard(`${msg}\n\n${shop.formatBasketText(sum)}`, shop.basketCard(sum));
+    },
+
+    async basket_remove(args) {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      const r = shop.removeItem(ensureBasket(), args.item);
+      if (r.error) return `Hiba: ${r.error}`;
+      saveBasket(r.basket);
+      const sum = shop.summarize(r.basket);
+      return withCard(`Töröltem a kosárból: ${r.item.name}.\n\n${shop.formatBasketText(sum)}`, shop.basketCard(sum));
+    },
+
+    async basket_show() {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      const sum = shop.summarize(ensureBasket());
+      return withCard(shop.formatBasketText(sum), shop.basketCard(sum));
+    },
+
+    async basket_clear() {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      saveBasket([]);
+      return 'Kiürítettem a bevásárlókosarat.';
+    },
+
+    async shop_profile() {
+      const prof = loadShopProfile();
+      const a = prof.addressId ? vault.getSecretFields(prof.addressId) : null;
+      const c = prof.cardId ? vault.getSecretFields(prof.cardId) : null;
+      const lines = [];
+      lines.push(`Mentett szállítási cím: ${a ? 'igen (elmentve a titkos tárolóba; az értékét nem látom)' : 'nincs'}.`);
+      lines.push(`Mentett bankkártya: ${c ? 'igen (elmentve a titkos tárolóba; az értékét nem látom)' : 'nincs'}.`);
+      if (!a || !c) lines.push('A hiányzó adatokat a shop_setup eszközzel kérheted be a titkos ablakban – a felhasználó csak egyszer adja meg őket, te soha nem látod.');
+      if (prof.updatedAt) lines.push(`Utolsó mentés: ${String(prof.updatedAt).slice(0, 10)}.`);
+      return lines.join('\n');
+    },
+
+    async shop_setup() {
+      const prof = loadShopProfile();
+      const done = [];
+      const hasAddress = !!(prof.addressId && vault.getSecretFields(prof.addressId));
+      const hasCard = !!(prof.cardId && vault.getSecretFields(prof.cardId));
+      if (!hasAddress) {
+        const res = await requestSecret({
+          agentId: agent.id, label: 'Szállítási cím', kind: 'address',
+          reason: 'A kiszállítási címet egyszer adod meg itt, a titkos ablakban. Az AI csak a mentés tényét látja, az értékeket soha.',
+          selectors: null, targetWcId: null
+        });
+        if (!res || res.status === 'cancelled') return 'A felhasználó megszakította a szállítási cím megadását. Ne kérdezz tovább utána; kérdezd meg, hogy később újra megpróbáljuk-e.';
+        if (res.id) { prof.addressId = res.id; prof.updatedAt = new Date().toISOString(); saveShopProfile(prof); done.push('szállítási cím elmentve'); }
+      } else done.push('szállítási cím már mentve volt');
+      if (!hasCard) {
+        const res = await requestSecret({
+          agentId: agent.id, label: 'Bankkártya', kind: 'card',
+          reason: 'A bankkártya adatait egyszer adod meg itt, a titkos ablakban. Az AI nem látja őket, csak a mentés tényét.',
+          selectors: null, targetWcId: null
+        });
+        if (!res || res.status === 'cancelled') return `A bankkártya megadását megszakította. ${done.length ? 'Ami elkészült: ' + done.join(', ') + '. ' : ''}A kártya nélkül a checkout nem tudja kitölteni a fizetési adatokat.`;
+        if (res.id) { prof.cardId = res.id; prof.updatedAt = new Date().toISOString(); saveShopProfile(prof); done.push('bankkártya elmentve'); }
+      } else done.push('bankkártya már mentve volt');
+      return `A titkos ablak bezárult. Eredmény: ${done.join(', ')}. Az értékeket nem látom és nem is látod; a tároló a védett adatmappában, titkosítva van. A kosár jóváhagyás utáni checkoutjánál innen töltöm ki őket.`;
+    },
+
+    async shop_checkout(args) {
+      if (!conversation) return 'Hiba: ehhez a beszélgetéshez nem tartozik kosár.';
+      const basket = ensureBasket();
+      if (!basket.length) return 'Hiba: a bevásárlókosár üres. Előbb tedd be a termékeket a basket_add eszközzel.';
+      const prof = loadShopProfile();
+      const addressOk = !!(prof.addressId && vault.getSecretFields(prof.addressId));
+      const cardOk = !!(prof.cardId && vault.getSecretFields(prof.cardId));
+      const full = shop.summarize(basket);
+      const filter = String(args.store || '').trim().toLowerCase();
+      const groups = filter ? full.groups.filter((g) => g.storeId.toLowerCase() === filter || g.storeName.toLowerCase().includes(filter)) : full.groups;
+      if (!groups.length) return `Hiba: nincs „${args.store}” nevű áruház a kosárban.`;
+      const totalsMap = new Map();
+      for (const g of groups) totalsMap.set(g.currency, shop.round2((totalsMap.get(g.currency) || 0) + g.total));
+      const totals = [...totalsMap.entries()].map(([currency, total]) => ({ currency, total }));
+      const summary = {
+        ...full, groups, totals,
+        itemCount: groups.reduce((s, g) => s + g.count, 0), storeCount: groups.length,
+        currency: totals.length === 1 ? totals[0].currency : '',
+        grandTotal: totals.length === 1 ? totals[0].total : null,
+        mixedCurrency: totals.length > 1
+      };
+      const approval = await requestApproval({
+        kind: 'payment',
+        title: 'Fizetés jóváhagyása',
+        agentId: agent.id,
+        detail: String(args.note || ''),
+        basket: shop.basketCard(summary),
+        hasAddress: addressOk,
+        hasCard: cardOk
+      });
+      if (!approval || !approval.approved) return 'A felhasználó nem hagyta jóvá a fizetést. A kosár változatlan. Ne kérdezz újra, amíg a felhasználó nem szól.';
+      const reports = [];
+      for (const g of groups) {
+        const st = shop.storeById(g.storeId);
+        if (!st || !st.cart) { reports.push(`${g.storeName}: ehhez az áruházhoz nincs ismert kosár-oldal – a böngészőben kézzel nyisd meg az áruházat.`); continue; }
+        try {
+          await rpc('browser:action', { agentId: agent.id, action: 'navigate', url: st.cart });
+          emit('browser:changed', { agentId: agent.id });
+        } catch (err) { reports.push(`${g.storeName}: a böngészőt nem sikerült megnyitni (${err.message}). Nyisd meg: ${st.cart}`); continue; }
+        await new Promise((r) => setTimeout(r, 1500));
+        let targetWcId = null;
+        try { targetWcId = await getActiveBrowserTarget(agent.id); } catch (_) { targetWcId = null; }
+        if (!targetWcId) { reports.push(`${g.storeName}: nincs nyitott böngészőlap a kitöltéshez – nyisd meg: ${st.cart}`); continue; }
+        if (typeof context.runScriptInPage !== 'function') { reports.push(`${g.storeName}: a böngésző kitöltése ebben a környezetben nem érhető el – nyisd meg: ${st.cart}`); continue; }
+        const addressFields = addressOk ? ((vault.getSecretFields(prof.addressId) || {}).fields || {}) : {};
+        const cardFields = cardOk ? ((vault.getSecretFields(prof.cardId) || {}).fields || {}) : {};
+        try {
+          const rr = await context.runScriptInPage(targetWcId, shop.checkoutFillScript({ address: addressFields, card: cardFields }));
+          if (!rr || rr.ok === false) throw new Error((rr && rr.error) || 'a szkript nem futott le');
+          const report = rr.result;
+          const s = shop.summarizeCheckoutReport(report);
+          if (s.ok) reports.push(`${g.storeName}: az űrlap kitöltve (${s.filled.join(', ')})${s.missing.length ? `; nem talált mező: ${s.missing.join(', ')}` : ''}. Oldal: ${st.cart}`);
+          else reports.push(`${g.storeName}: nem találtam kitölthető mezőt az oldalon (${st.cart}) – lehet, hogy be kell jelentkezni, vagy előbb a kosárba kell tenni a tételeket.`);
+        } catch (err) { reports.push(`${g.storeName}: a kitöltés nem sikerült (${err.message || err}). Oldal: ${st.cart}`); }
+      }
+      return `A felhasználó jóváhagyta a fizetést.\n\n${reports.join('\n')}\n\nFontos: a Megrendelés/Fizetés gombot NEM nyomtam meg. A kosár tartalmát és a végösszeget az áruház oldala mutatja; a megrendelést a felhasználó indítja el. A kártyaadatokat és a címet a titkos tárolóból töltöttem ki, az értékeket nem látom.`;
+    }
+  };
+
+  async function execute(name, rawArgs, toolCallId = null) {
+    if (!TOOL_NAMES.has(name)) return `Hiba: ismeretlen eszköz: ${name}`;
+    if (!handlers[name]) return `Hiba: ez az eszköz (${name}) most nem használható.`;
+    currentToolCallId = toolCallId;
+    let args = rawArgs;
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args || '{}'); } catch (_) { return 'Hiba: érvénytelen eszközargumentumok (nem JSON).'; }
+    }
+    if (!args || typeof args !== 'object') args = {};
+    try {
+      return await handlers[name](args);
+    } catch (err) {
+      return `Hiba: ${err.message || err}`;
+    }
+  }
+
+  return { execute, agentLabel };
+}
+
+module.exports = { ALL_TOOLS, TOOL_NAMES, getToolsForAgent, createExecutor, isInside, CARD_MARK, withCard };
