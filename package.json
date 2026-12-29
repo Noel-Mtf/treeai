@@ -1,0 +1,102 @@
+{
+  "name": "treeai",
+  "productName": "TreeAI",
+  "version": "0.3.1",
+  "description": "TreeAI – helyi, asztali AI munkatársak: TreeBit asszisztensek és TreeByte ügynökök saját memóriával, böngészővel és eszközökkel.",
+  "main": "src/main/main.js",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node scripts/smoke-test.js",
+    "dist": "node scripts/dist.js",
+    "secrets": "node scripts/build-secrets.js",
+    "dist:publish": "node scripts/dist.js --publish always",
+    "publish:update": "node scripts/publish-update.js"
+  },
+  "author": "TreeAI",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "hu.treeai.desktop",
+    "beforePack": "scripts/before-pack.js",
+    "productName": "TreeAI",
+    "copyright": "© 2026 TreeAI",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "README.md",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TreeAI-Setup-${version}.${ext}",
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TreeAI",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "language": "1040",
+      "installerLanguages": [
+        "hu_HU"
+      ],
+      "multiLanguageInstaller": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png"
+    },
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/pdf-to-img/**",
+      "node_modules/pdfjs-dist/**",
+      "node_modules/@napi-rs/**",
+      "node_modules/@modelcontextprotocol/**"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "Noel-Mtf",
+      "repo": "treeai",
+      "releaseType": "release",
+      "channel": "latest"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "electron-updater": "^6.8.11",
+    "pdf-to-img": "^7.0.2",
+    "tesseract.js": "^7.0.0"
+  }
+}

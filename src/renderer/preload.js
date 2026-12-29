@@ -1,0 +1,78 @@
+'use strict';
+
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const ALLOWED_INVOKE = new Set([
+  'app:getState', 'app:openDataDir', 'app:openExternal',
+  'settings:update', 'settings:test', 'models:list', 'vault:deleteSecret',
+  'agents:create', 'agents:update', 'agents:delete',
+  'groups:create', 'groups:update', 'groups:delete',
+  'conversation:create', 'conversation:get', 'conversation:rename', 'conversation:delete',
+  'chat:send', 'chat:stop', 'chat:regenerate', 'chat:edit', 'conversation:setCompare', 'conversation:export', 'app:revealPath', 'app:backup',
+  'kb:list', 'kb:docs', 'kb:create', 'kb:update', 'kb:delete', 'kb:addDoc', 'kb:addFile', 'kb:deleteDoc', 'kb:search',
+  'snippet:list', 'snippet:create', 'snippet:update', 'snippet:delete',
+  'translate:run', 'translate:languages',
+  'webdav:get', 'webdav:save', 'webdav:test', 'webdav:upload', 'webdav:list', 'webdav:restore', 'app:relaunch',
+  'quick:ask', 'quick:hide', 'quick:show', 'quick:init', 'quick:send', 'quick:new', 'quick:useConversation', 'quick:attach', 'quick:pick', 'quick:maximize', 'quick:minimize', 'quick:status',
+  'pet:state', 'pet:dragStart', 'pet:dragMove', 'pet:dragEnd', 'pet:toggle', 'pet:open', 'pet:drop', 'pet:hide', 'pet:menu', 'pet:close', 'pet:status', 'pet:preview',
+  'mcp:catalog', 'mcp:catalog:add', 'mcp:catalog:stats',
+  'account:status', 'account:signUp', 'account:signIn', 'account:resetPassword', 'account:google', 'account:cancelGoogle', 'account:refresh', 'account:signOut', 'account:check',
+  'search:conversations',
+  'fk:list', 'fk:search', 'fk:read', 'fk:save', 'fk:create', 'fk:import', 'fk:importBuffer', 'fk:delete', 'fk:open', 'fk:reveal',
+  'editor:list', 'editor:get', 'editor:create', 'editor:open', 'editor:input', 'editor:undo', 'editor:redo', 'editor:save', 'editor:saveAs', 'editor:reload', 'editor:close', 'editor:reveal', 'editor:pickSave', 'editor:pickOpen',
+  'channels:list', 'channels:add', 'channels:update', 'channels:delete', 'channels:toggle', 'channels:test', 'channels:simulate',
+  'ocr:status', 'ocr:file', 'speech:status', 'speech:transcribe', 'stats:get',
+  'update:status', 'update:check', 'update:download', 'update:install',
+  'place:state', 'place:setEnabled', 'place:setMode', 'place:detect', 'place:setManual', 'place:clear',
+  'notes:create', 'notes:update', 'notes:delete',
+  'notes:folder:create', 'notes:folder:update', 'notes:folder:delete', 'notes:preferences',
+  'task:create', 'task:update', 'task:delete', 'page:add', 'page:delete',
+  'files:list', 'files:read', 'files:pick', 'files:importBuffer', 'files:delete', 'files:open', 'files:reveal',
+  'dialog:saveText', 'dialog:pickFolder',
+  'browser:saveState', 'browser:historyAdd',
+  'rpc:reply', 'approval:respond',
+  'mcp:list', 'mcp:add', 'mcp:update', 'mcp:delete', 'mcp:reconnect', 'mcp:disconnect', 'mcp:refresh',
+  'schedule:list', 'schedule:add', 'schedule:update', 'schedule:delete', 'schedule:run',
+  'image:generate',
+  'chatfile:saveAs', 'chatfile:reveal', 'chatfile:open',
+  'jobs:list', 'jobs:resume', 'jobs:cancel', 'jobs:remove',
+  'macros:list', 'macros:record:start', 'macros:record:stop', 'macros:run', 'macros:update', 'macros:delete',
+  'undo:list', 'undo:revert', 'undo:revertLast',
+  'watchers:list', 'watchers:add', 'watchers:update', 'watchers:toggle', 'watchers:remove', 'watchers:pick-folder', 'watchers:scan',
+  'background:status', 'background:set', 'background:log', 'background:runNow',
+  // 0.3.1: terv mód, költségkeret, globális keresés, elágazás, PNG export, megosztás/továbbítás
+  'conversation:branch', 'conversation:setPlanMode', 'plan:approve', 'plan:cancel', 'plan:revise',
+  'budget:status', 'budget:check', 'search:global', 'export:savePng',
+  'share:targets', 'share:send', 'share:incoming', 'share:windows', 'share:pick'
+]);
+
+const ALLOWED_EVENTS = new Set([
+  'chat:started', 'chat:delta', 'chat:round-end', 'chat:end',
+  'message:added', 'message:updated', 'conversations:changed', 'conversation:reload',
+  'agents:changed', 'groups:changed', 'notes:changed', 'collab:changed', 'files:changed',
+  'settings:changed', 'mcp:changed', 'schedule:changed', 'schedule:run', 'panel:open', 'shell:output', 'group:delegate', 'browser:changed', 'kb:changed',
+  'rpc:request', 'approval:request', 'approval:resolved', 'webview:new-window', 'quick:open',
+  'quick:attachments', 'quick:reset', 'chatfile:open', 'settings:open', 'account:changed', 'channels:changed', 'pet:changed',
+  'update:status', 'ocr:progress', 'kb:ocrProgress', 'fk:changed', 'editor:changed', 'activity:thumb', 'place:changed', 'pet:anim', 'cage:phase',
+  'jobs:changed', 'macros:changed', 'watchers:changed', 'undo:changed', 'background:changed', 'background:log', 'background:done',
+  // 0.3.1
+  'notification:open', 'share:incoming', 'budget:changed', 'chat:planning', 'basket:changed'
+]);
+
+contextBridge.exposeInMainWorld('treeai', {
+  invoke(channel, payload) {
+    if (!ALLOWED_INVOKE.has(channel)) return Promise.reject(new Error(`Nem engedélyezett művelet: ${channel}`));
+    return ipcRenderer.invoke(channel, payload);
+  },
+  on(channel, callback) {
+    if (!ALLOWED_EVENTS.has(channel)) return () => {};
+    const listener = (_event, data) => { try { callback(data); } catch (err) { console.error(err); } };
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  },
+  // Fájl útvonala egy drag & drop-tal kapott File objektumból (Electron 32+ óta így érhető el).
+  getPathForFile(file) {
+    try { return webUtils && webUtils.getPathForFile ? webUtils.getPathForFile(file) : (file && file.path) || ''; }
+    catch (_) { return ''; }
+  }
+});
