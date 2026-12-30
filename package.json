@@ -1,0 +1,150 @@
+{
+  "name": "treeai",
+  "productName": "TreeAI",
+  "version": "0.3.4",
+  "description": "TreeAI – helyi, asztali AI munkatársak: TreeBit asszisztensek és TreeByte ügynökök saját memóriával, böngészővel és eszközökkel.",
+  "main": "src/main/main.js",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node scripts/smoke-test.js",
+    "dist": "node scripts/dist.js",
+    "secrets": "node scripts/build-secrets.js",
+    "dist:publish": "node scripts/dist.js --publish always",
+    "publish:update": "node scripts/publish-update.js"
+  },
+  "author": "TreeAI",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "hu.treeai.desktop",
+    "beforePack": "scripts/before-pack.js",
+    "productName": "TreeAI",
+    "copyright": "© 2026 TreeAI",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "README.md",
+      "build/icon.png"
+    ],
+    "fileAssociations": [
+      { "ext": "txt", "name": "Szöveges dokumentum", "role": "Editor" },
+      { "ext": "md", "name": "Markdown dokumentum", "role": "Editor" },
+      { "ext": "html", "name": "HTML dokumentum", "role": "Editor" },
+      { "ext": "htm", "name": "HTML dokumentum", "role": "Editor" },
+      { "ext": "json", "name": "JSON fájl", "role": "Editor" },
+      { "ext": "xml", "name": "XML fájl", "role": "Editor" },
+      { "ext": "yaml", "name": "YAML fájl", "role": "Editor" },
+      { "ext": "yml", "name": "YAML fájl", "role": "Editor" },
+      { "ext": "js", "name": "JavaScript fájl", "role": "Editor" },
+      { "ext": "css", "name": "CSS fájl", "role": "Editor" },
+      { "ext": "kt", "name": "Kotlin fájl", "role": "Editor" },
+      { "ext": "png", "name": "PNG kép", "role": "Viewer" },
+      { "ext": "jpeg", "name": "JPEG kép", "role": "Viewer" },
+      { "ext": "jpg", "name": "JPEG kép", "role": "Viewer" },
+      { "ext": "gif", "name": "GIF kép", "role": "Viewer" },
+      { "ext": "svg", "name": "SVG kép", "role": "Viewer" },
+      { "ext": "webp", "name": "WebP kép", "role": "Viewer" },
+      { "ext": "heic", "name": "HEIC kép", "role": "Viewer" },
+      { "ext": "ico", "name": "Ikon", "role": "Viewer" },
+      { "ext": "pdf", "name": "PDF dokumentum", "role": "Viewer" },
+      { "ext": "docx", "name": "Word dokumentum", "role": "Editor" },
+      { "ext": "doc", "name": "Word dokumentum", "role": "Viewer" },
+      { "ext": "rtf", "name": "RTF dokumentum", "role": "Editor" },
+      { "ext": "odt", "name": "OpenDocument szöveg", "role": "Editor" },
+      { "ext": "xlsx", "name": "Excel táblázat", "role": "Editor" },
+      { "ext": "xls", "name": "Excel táblázat", "role": "Editor" },
+      { "ext": "csv", "name": "CSV táblázat", "role": "Editor" },
+      { "ext": "tsv", "name": "TSV táblázat", "role": "Editor" },
+      { "ext": "pptx", "name": "PowerPoint bemutató", "role": "Editor" },
+      { "ext": "mp3", "name": "MP3 hang", "role": "Viewer" },
+      { "ext": "wav", "name": "WAV hang", "role": "Viewer" },
+      { "ext": "mp4", "name": "MP4 videó", "role": "Viewer" },
+      { "ext": "mov", "name": "MOV videó", "role": "Viewer" },
+      { "ext": "avi", "name": "AVI videó", "role": "Viewer" },
+      { "ext": "mkv", "name": "MKV videó", "role": "Viewer" },
+      { "ext": "webm", "name": "WebM videó", "role": "Viewer" },
+      { "ext": "zip", "name": "ZIP archívum", "role": "Viewer" },
+      { "ext": "rar", "name": "RAR archívum", "role": "Viewer" },
+      { "ext": "7z", "name": "7z archívum", "role": "Viewer" }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TreeAI-Setup-${version}.${ext}",
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TreeAI",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "language": "1040",
+      "installerLanguages": [
+        "hu_HU"
+      ],
+      "multiLanguageInstaller": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png"
+    },
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/pdf-to-img/**",
+      "node_modules/pdfjs-dist/**",
+      "node_modules/@napi-rs/**",
+      "node_modules/@modelcontextprotocol/**",
+      "node_modules/7z-wasm/**",
+      "node_modules/heic-convert/**"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "Noel-Mtf",
+      "repo": "treeai",
+      "releaseType": "release",
+      "channel": "latest"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "7z-wasm": "^1.2.0",
+    "adm-zip": "^0.7.2",
+    "electron-updater": "^6.8.11",
+    "heic-convert": "^2.1.0",
+    "pdf-to-img": "^7.0.2",
+    "tesseract.js": "^7.0.0",
+    "word-extractor": "^1.0.4",
+    "xlsx": "^0.18.5"
+  }
+}
