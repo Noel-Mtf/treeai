@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="hu" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; frame-src 'self' data: blob:; media-src 'self' blob:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TreeAI</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="pane-resizer" id="sidebarResizer" title="Oldalsáv szélessége – húzd!"></div>
+    <main id="main" class="main">
+      <header id="topbar" class="topbar"></header>
+      <section id="chatArea" class="chat-area">
+        <div id="chatScroll" class="chat-scroll"></div>
+        <div id="composerHost" class="composer-host"></div>
+      </section>
+    </main>
+    <aside id="sidepanel" class="sidepanel" aria-hidden="true">
+      <div class="panel-resizer" id="panelResizer"></div>
+      <div class="panel-header" id="panelHeader"></div>
+      <div class="panel-body" id="panelBody"></div>
+    </aside>
+    <nav id="rightRail" class="right-rail" aria-label="Panelek és AI módok"></nav>
+  </div>
+  <div id="popoverRoot"></div>
+  <div id="modalRoot"></div>
+  <div id="approvalRoot"></div>
+  <div id="cropRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+  <div id="dropOverlay" class="drop-overlay"><div class="drop-card"><div id="dropIcon"></div><strong>Engedd el a fájlokat</strong><span id="dropHint">Bemásoljuk a munkaterületre</span></div></div>
+  <script src="icons.js"></script>
+  <script src="speech.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="markdown.js"></script>
+  <script src="charts.js"></script>
+  <script src="cards.js"></script>
+  <script src="app.js"></script>
+  <script src="panel.js"></script>
+  <script src="browser.js"></script>
+  <script src="notes.js"></script>
+  <script src="files.js"></script>
+  <script src="fk.js"></script>
+  <script src="editor.js"></script>
+  <script src="tasks.js"></script>
+  <script src="schedule.js"></script>
+  <script src="paint.js"></script>
+  <script src="knowledge.js"></script>
+  <script src="modals.js"></script>
+  <script src="exportimg.js"></script>
+  <script src="palette.js"></script>
+  <script src="share.js"></script>
+  <script src="translate.js"></script>
+  <script src="channels.js"></script>
+  <script src="stats.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="automation.js"></script>
+  <script src="remote.js"></script>
+</body>
+</html>

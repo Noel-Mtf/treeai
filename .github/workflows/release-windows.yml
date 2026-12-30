@@ -1,0 +1,241 @@
+name: Windows telepítő készítése
+
+# Kézzel indítható (Actions → „Windows telepítő készítése” → Run workflow), vagy címke
+# feltolásakor (pl. v0.2.3) automatikusan lefut.
+#
+# Mit csinál?
+#   1. Windowson lefuttatja a teszteket, legyártja a telepítőt (npm run dist) és összeállítja
+#      a letöltő oldalt (npm run publish:update → release/: csak HTML + version.json).
+#   2. A telepítőt, a .blockmap-ot és a latest.yml-t feltölti a GitHub Release-be
+#      (Noel-Mtf/treeai, v<verzió> címke) – innen frissül a telepített app.
+#   3. A letöltő oldalt feltölti a treeai-app Firebase projekt Hostingjára
+#      (https://treeai-app.web.app/treeai/) – ott csak HTML van, .exe nélkül
+#      (a Spark csomag nem enged végrehajtható fájlt).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+# A GitHub Release létrehozásához írási jog kell a repó tartalmához (GITHUB_TOKEN).
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # Az electron-builder ne keressen kódaláíró tanúsítványt (a telepítő aláírás nélkül készül).
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # A GitHub Release feltöltéséhez (gh CLI) a futás saját tokenje; a permissions: contents: write miatt írhat.
+      GH_TOKEN: ${{ github.token }}
+      # A Google OAuth kliens-titka a repó titkai közül (Settings → Secrets and variables → Actions).
+      # A forrásban nincs benne; a build (scripts/dist.js) teszi be a kész appba. Ha nincs beállítva,
+      # a build akkor is lefut, csak a kész appban a Google-bejelentkezés jelzi, hogy hiányzik.
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      # A Firebase Hosting deploy-hoz: a szolgáltatásfiók JSON tartalma (Firebase konzol → Project
+      # settings → Service accounts → Generate new private key). A workflow fájlba írja, és a
+      # GOOGLE_APPLICATION_CREDENTIALS-t ráállítja. Ha nincs beállítva, a Hosting deploy kimarad.
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      # Régi ág (opcionális): ha a FIREBASE_SERVICE_ACCOUNT nincs meg, de van FIREBASE_TOKEN,
+      # akkor azzal deployol a Hostingra (npx firebase-tools@13 login:ci).
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+    steps:
+      - name: Forrás letöltése
+        uses: actions/checkout@v4
+
+      - name: Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Titkok ellenőrzése (érték kiírása nélkül)
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GOOGLE_CLIENT_SECRET)) {
+            Write-Host "::warning title=GOOGLE_CLIENT_SECRET::A GOOGLE_CLIENT_SECRET titok nincs beállítva – a kész appban a Google-bejelentkezés jelezni fogja, hogy hiányzik a kliens titka. Add hozzá: Settings → Secrets and variables → Actions → New repository secret."
+          } else {
+            Write-Host "GOOGLE_CLIENT_SECRET be van állítva – bekerül a buildbe."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:FIREBASE_SERVICE_ACCOUNT)) {
+            Write-Host "FIREBASE_SERVICE_ACCOUNT be van állítva – a futás végén automatikus deploy a treeai-app Hostingra (csak a letöltő oldal HTML-jei)."
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:FIREBASE_TOKEN)) {
+            Write-Host "FIREBASE_TOKEN be van állítva – a futás végén automatikus deploy a treeai-app Hostingra (csak a letöltő oldal HTML-jei)."
+          } else {
+            Write-Host "::notice title=Firebase Hosting::Nincs FIREBASE_SERVICE_ACCOUNT (és FIREBASE_TOKEN) titok – a letöltő oldalt neked kell feltöltened a Hostingra (lásd README). A GitHub Release ettől függetlenül létrejön."
+          }
+          node scripts/build-secrets.js status
+
+      - name: Függőségek telepítése
+        run: npm ci
+
+      - name: Öntesztek
+        run: npm test
+
+      - name: Windows telepítő (.exe) és latest.yml készítése
+        run: npm run dist
+
+      - name: GitHub Release (telepítő, blockmap, latest.yml)
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$v"
+          $files = @()
+          foreach ($p in @('dist/latest.yml', "dist/TreeAI-Setup-$v.exe", "dist/TreeAI-Setup-$v.exe.blockmap")) {
+            if (-not (Test-Path $p)) { Write-Host "::error title=Hiányzó fájl::A kiadáshoz hiányzik: $p"; exit 1 }
+            $files += $p
+          }
+          foreach ($f in (Get-ChildItem dist -Filter '*.blockmap')) {
+            $rel = 'dist/' + $f.Name
+            if ($files -notcontains $rel) { $files += $rel }
+          }
+          Write-Host "Kiadás: $tag · fájlok: $($files -join ', ')"
+          # A kiadás megjegyzése (release body) a CHANGELOG.md adott verzió szakaszából készül.
+          # Ha a CHANGELOG.md vagy a verzió szakasza hiányzik, az egysoros megjegyzésre esik vissza.
+          $fallbackNotes = "TreeAI $v – Windows telepítő (automatikus frissítés a GitHub Releases-ről)."
+          $notesFile = Join-Path $env:RUNNER_TEMP "treeai-release-notes-$v.md"
+          $hasNotes = $false
+          if (Test-Path 'CHANGELOG.md') {
+            node scripts/release-notes.js --version $v --out $notesFile
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $notesFile) -and ((Get-Item $notesFile).Length -gt 0)) {
+              $hasNotes = $true
+              Write-Host "A kiadási megjegyzés a CHANGELOG.md $v szakaszából készül."
+            } else {
+              Write-Host "A CHANGELOG.md-ben nincs $v szakasz – egysoros kiadási megjegyzés."
+            }
+          } else {
+            Write-Host "Nincs CHANGELOG.md – egysoros kiadási megjegyzés."
+          }
+          gh release view $tag --repo Noel-Mtf/treeai 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "A $tag kiadás már létezik – a fájlok cseréje (gh release upload --clobber)."
+            gh release upload $tag --repo Noel-Mtf/treeai --clobber @files
+            if ($LASTEXITCODE -eq 0) {
+              # Kézi újrafuttatáskor egy régebbi tag nem veheti el automatikusan a latest állapotot.
+              # Csak akkor állítjuk át, ha a GitHub jelenlegi latest kiadásánál ténylegesen újabb.
+              $latestTag = gh api repos/Noel-Mtf/treeai/releases/latest --jq '.tag_name' 2>$null
+              try {
+                $targetVersion = [version]$tag.TrimStart('v')
+                $latestVersion = [version]$latestTag.TrimStart('v')
+                if ($targetVersion -gt $latestVersion) {
+                  gh release edit $tag --repo Noel-Mtf/treeai --latest
+                } else {
+                  Write-Host "A $tag nem újabb a jelenlegi latest kiadásnál ($latestTag) – latest változatlan."
+                }
+              } catch {
+                Write-Host "A jelenlegi latest kiadás verziója nem hasonlítható össze ($latestTag) – latest változatlan."
+              }
+              # A meglévő kiadás megjegyzésének frissítése is (kézi újrafuttatáskor a változáslista aktuális legyen).
+              if ($hasNotes) {
+                gh release edit $tag --repo Noel-Mtf/treeai --notes-file $notesFile
+              } else {
+                gh release edit $tag --repo Noel-Mtf/treeai --notes $fallbackNotes
+              }
+            }
+          } else {
+            if ($hasNotes) {
+              gh release create $tag --repo Noel-Mtf/treeai --title "TreeAI $v" --notes-file $notesFile --latest @files
+            } else {
+              gh release create $tag --repo Noel-Mtf/treeai --title "TreeAI $v" --notes $fallbackNotes --latest @files
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error title=GitHub Release::A kiadás feltöltése nem sikerült."; exit 1 }
+          Write-Host "GitHub Release kész: https://github.com/Noel-Mtf/treeai/releases/tag/$tag"
+
+      # A letöltő oldal Android gombja a legutóbbi kiadás APK-jára mutat
+      # (…/releases/latest/download/TreeAI-Android-x.y.z.apk). Mivel a legutóbbi kiadás most a
+      # laptopos .exe-é, a legfrissebb APK-t átvesszük ebbe a kiadásba is, hogy a link mindig
+      # működjön. (Az Android workflow ugyanezt teszi, amikor új APK készül.)
+      - name: A legfrissebb Android APK átvétele az új kiadásba
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$v"
+          $releases = gh api "repos/Noel-Mtf/treeai/releases?per_page=30" | ConvertFrom-Json
+          $best = $null; $bestVer = $null; $bestTag = ''
+          foreach ($r in $releases) {
+            if ($r.draft -or $r.prerelease) { continue }
+            foreach ($a in $r.assets) {
+              if ($a.name -match '^TreeAI-Android-(\d+)\.(\d+)\.(\d+)\.apk$') {
+                $ver = [version]("{0}.{1}.{2}" -f $Matches[1], $Matches[2], $Matches[3])
+                if (-not $bestVer -or $ver -gt $bestVer) { $best = $a.name; $bestVer = $ver; $bestTag = $r.tag_name }
+              }
+            }
+          }
+          if (-not $best) { Write-Host "Nincs Android APK a legutóbbi kiadások között – a letöltő oldal Android szekciója a GitHub kiadásokra mutat."; exit 0 }
+          $existing = gh release view $tag --repo Noel-Mtf/treeai --json assets --jq '.assets[].name'
+          if ($existing -contains $best) { Write-Host "A $best már rajta van a $tag kiadáson."; exit 0 }
+          if ($bestTag -eq $tag) { exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP 'android-apk'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download $bestTag --repo Noel-Mtf/treeai --pattern $best --dir $dir --clobber
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error title=Android APK::A $best letöltése a $bestTag kiadásból nem sikerült – a Hosting deploy leáll."; exit 1 }
+          gh release upload $tag --repo Noel-Mtf/treeai --clobber (Join-Path $dir $best)
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error title=Android APK::A $best feltöltése a $tag kiadásba nem sikerült – a Hosting deploy leáll."; exit 1 }
+          $verified = gh release view $tag --repo Noel-Mtf/treeai --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0 -or $verified -notcontains $best) { Write-Host "::error title=Android APK::Az APK feltöltése nem ellenőrizhető a $tag kiadáson – a Hosting deploy leáll."; exit 1 }
+          Write-Host "A legfrissebb Android APK ($best) átkerült a $tag kiadásba – a latest/download link működik."
+
+      - name: "Letöltő oldal összeállítása (release/: HTML + version.json)"
+        env:
+          # A release és az APK átvétele után kérdezzük le, így a HTML a tényleges APK-verziót mutatja.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run publish:update
+
+      - name: Fájlok feltöltése a futtatás mellé (letöltés a futás oldaláról)
+        uses: actions/upload-artifact@v4
+        with:
+          name: TreeAI-windows-telepito
+          path: |
+            release/index.html
+            release/treeai/index.html
+            release/treeai-updates/index.html
+            release/treeai-updates/version.json
+            release/treeai-updates/android.json
+            dist/latest.yml
+            dist/*.exe
+            dist/*.blockmap
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verzió és fájlok kiírása az összegzésbe
+        if: always()
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "Verzió: $v" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if (Test-Path dist) {
+            "Telepítő és frissítési fájlok (dist/ – GitHub Release):" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Get-ChildItem dist -File | Where-Object { $_.Name -eq 'latest.yml' -or $_.Extension -in '.exe', '.blockmap' } |
+              Select-Object Name, Length | Format-Table -AutoSize | Out-String |
+              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+          if (Test-Path release) {
+            "Letöltő oldal (release/ – Firebase Hosting):" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Get-ChildItem release -Recurse -File | Select-Object @{n='Fájl';e={$_.FullName.Substring((Get-Location).Path.Length + 1)}}, Length |
+              Format-Table -AutoSize | Out-String |
+              Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      # A letöltő oldal feltöltése a treeai-app Firebase projekt Hostingjára. A firebase.json
+      # a release/ mappát publikálja, de kizárja az *.exe, *.blockmap és latest.yml fájlokat:
+      # a Hostingon csak a HTML-ek és a version.json vannak (a telepítő a GitHub Release-en).
+      # A Firebase konzolban a treeai-app projektnél a Hosting egyszer legyen beindítva.
+      - name: Feltöltés a treeai-app.web.app-ra (FIREBASE_SERVICE_ACCOUNT titok)
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT != '' }}
+        shell: pwsh
+        run: |
+          $sa = Join-Path $env:RUNNER_TEMP 'firebase-sa.json'
+          [System.IO.File]::WriteAllText($sa, $env:FIREBASE_SERVICE_ACCOUNT, (New-Object System.Text.UTF8Encoding($false)))
+          $env:GOOGLE_APPLICATION_CREDENTIALS = $sa
+          npx --yes firebase-tools@13 deploy --only hosting --project treeai-app
+          $code = $LASTEXITCODE
+          Remove-Item $sa -Force -ErrorAction SilentlyContinue
+          if ($code -ne 0) { Write-Host "::error title=Firebase Hosting::A letöltő oldal feltöltése nem sikerült."; exit $code }
+
+      - name: Feltöltés a treeai-app.web.app-ra (FIREBASE_TOKEN titok, régi ág)
+        if: ${{ env.FIREBASE_SERVICE_ACCOUNT == '' && env.FIREBASE_TOKEN != '' }}
+        shell: pwsh
+        run: npx --yes firebase-tools@13 deploy --only hosting --project treeai-app --token "$env:FIREBASE_TOKEN"
