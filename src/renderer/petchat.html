@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="hu" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TreeAI – Quick Chat</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+</head>
+<body class="qc-body">
+  <div class="qc-shell">
+    <header class="qc-head">
+      <div class="qc-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3c5 0 8 4 8 9 0 5-3.4 9-8 9s-8-4-8-9c0-5 3-9 8-9z" fill="currentColor" opacity=".18"/><path d="M12 20c0-5 1.5-9 6-12-5 .5-8 4-8 9M12 20c0-4-1-7-5-9.5 4 .5 6 3.5 6 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </div>
+      <div class="qc-pickers">
+        <select id="qcAgent" class="qc-select qc-agent" title="Melyik ügynök válaszol?" aria-label="Ügynök"></select>
+        <select id="qcConv" class="qc-select qc-conv" title="Beszélgetés" aria-label="Beszélgetés"></select>
+        <select id="qcModel" class="qc-select qc-model" title="AI-modell ehhez a beszélgetéshez" aria-label="AI-modell"></select>
+        <input id="qcModelCustom" class="qc-select qc-model-custom" type="text" placeholder="Egyéni modell neve…" title="Egyéni modell neve (Enter: mentés)" aria-label="Egyéni modell neve" autocomplete="off" spellcheck="false" hidden>
+      </div>
+      <div class="qc-actions">
+        <button type="button" id="qcNew" class="qc-icon" title="Új beszélgetés">＋</button>
+        <button type="button" id="qcMax" class="qc-icon" title="Nagyítás – megnyitás a főablak chatjén">⤢</button>
+        <button type="button" id="qcMin" class="qc-icon" title="Le a tálcára">—</button>
+        <button type="button" id="qcClose" class="qc-icon" title="Bezárás (Esc)">✕</button>
+      </div>
+    </header>
+    <div id="qcMsgs" class="qc-msgs" role="log" aria-live="polite"></div>
+    <div id="qcAtts" class="qc-atts" hidden></div>
+    <div class="qc-composer">
+      <button type="button" id="qcMic" class="qc-icon qc-attach" title="Diktálás hangból">🎙</button>
+      <button type="button" id="qcAttach" class="qc-icon qc-attach" title="Fájl csatolása">📎</button>
+      <textarea id="qcInput" class="qc-input" rows="1" placeholder="Írj egy kérdést… (Enter: küldés)" spellcheck="true" aria-label="Üzenet"></textarea>
+      <button type="button" id="qcSend" class="qc-send" title="Küldés (Enter)">↑</button>
+    </div>
+    <div class="qc-foot">
+      <span id="qcStatus" class="qc-status"></span>
+      <span class="qc-hint">Esc: bezár · Shift+Enter: új sor</span>
+    </div>
+  </div>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="markdown.js"></script>
+  <script src="charts.js"></script>
+  <script src="cards.js"></script>
+  <script src="speech.js"></script>
+  <script src="petchat.js"></script>
+</body>
+</html>

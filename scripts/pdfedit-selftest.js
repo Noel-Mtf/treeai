@@ -1,0 +1,61 @@
+'use strict';
+/* PDF- és archívum-szerkesztő önteszt (0.3.8) – tiszta Node, Electron nélkül. */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { PDFDocument } = require('pdf-lib');
+const pe = require('../src/main/pdfedit');
+const ar = require('../src/main/archive');
+const t = require('../src/main/tools');
+const names = t.ALL_TOOLS.map((x) => x.function.name);
+for (const n of ['pdf_edit', 'list_archive', 'extract_archive', 'add_to_archive', 'delete_from_archive', 'edit_in_archive']) assert.ok(names.includes(n), 'hiányzó eszköz: ' + n);
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'treeai-pdf-'));
+  const src = path.join(dir, 'a.pdf');
+  const d = await PDFDocument.create();
+  d.addPage([300, 300]).drawText('Elso oldal szovege');
+  d.addPage([300, 300]).drawText('Masodik oldal');
+  d.addPage([300, 300]);
+  fs.writeFileSync(src, await d.save());
+  const inf = await pe.info(src);
+  assert.strictEqual(inf.pages, 3);
+  assert.strictEqual(inf.scanned, false, 'a szöveges PDF nem beszkennelt');
+  let r = await pe.edit(src, 'rotate', { pages: [1], degrees: 90 }, path.join(dir, 'b.pdf'));
+  assert.strictEqual(r.pages, 3);
+  r = await pe.edit(path.join(dir, 'b.pdf'), 'delete_pages', { pages: [3] }, path.join(dir, 'c.pdf'));
+  assert.strictEqual(r.pages, 2);
+  r = await pe.edit(path.join(dir, 'c.pdf'), 'reorder', { order: [2, 1] }, path.join(dir, 'd.pdf'));
+  assert.strictEqual(r.pages, 2);
+  r = await pe.edit(path.join(dir, 'd.pdf'), 'watermark', { text: 'Piszkozat', opacity: 0.3 }, path.join(dir, 'e.pdf'));
+  assert.ok(/szöveg ráírva/.test(r.log.join(' ')));
+  r = await pe.edit(path.join(dir, 'e.pdf'), 'text_to_pdf', { text: 'Új szöveg\nMásodik sor' }, path.join(dir, 'f.pdf'));
+  assert.strictEqual(r.pages, 1);
+  r = await pe.replaceText(path.join(dir, 'f.pdf'), 'Módosított szöveg', path.join(dir, 'g.pdf'));
+  assert.ok(r.ok);
+  let threw = false;
+  try { await pe.edit(src, 'rotate', { pages: [9], degrees: 90 }); } catch (e) { threw = /Nincs 9\. oldal/.test(e.message); }
+  assert.ok(threw, 'érvénytelen oldalszám hibát ad');
+  // Archívum
+  const z = path.join(dir, 'csomag.zip');
+  fs.writeFileSync(z, new (require('adm-zip'))().toBuffer());
+  ar.addFile(z, 'mappa/egy.txt', Buffer.from('első tartalom', 'utf8'));
+  ar.addFile(z, 'ketto.txt', Buffer.from('kettő', 'utf8'));
+  assert.strictEqual(ar.list(z).length, 2);
+  assert.strictEqual(ar.readEntry(z, 'mappa/egy.txt').toString('utf8'), 'első tartalom');
+  ar.editEntry(z, 'mappa/egy.txt', 'módosított tartalom');
+  assert.strictEqual(ar.readEntry(z, 'mappa/egy.txt').toString('utf8'), 'módosított tartalom');
+  ar.rename(z, 'ketto.txt', 'harom.txt');
+  assert.ok(ar.list(z).some((e) => e.name === 'harom.txt'));
+  const outDir = path.join(dir, 'kibontva');
+  const files = ar.extract(z, outDir);
+  assert.strictEqual(files.length, 2);
+  assert.strictEqual(fs.readFileSync(path.join(outDir, 'mappa', 'egy.txt'), 'utf8'), 'módosított tartalom');
+  ar.remove(z, 'harom.txt');
+  assert.strictEqual(ar.list(z).length, 1);
+  let evil = false;
+  try { ar.addFile(z, '../kiszokik.txt', Buffer.from('x')); ar.extract(z, outDir); } catch (e) { evil = true; }
+  assert.ok(!fs.existsSync(path.join(dir, 'kiszokik.txt')), 'az archívum nem írhat a célmappán kívülre');
+  fs.rmSync(dir, { recursive: true, force: true });
+  console.log('OK pdf/archívum önteszt – PDF forgatás/törlés/átrendezés/vízjel/szöveg-PDF, ZIP írás/olvasás/szerkesztés/törlés/kibontás');
+})().catch((e) => { console.error('FAIL pdfedit-selftest:', e && e.message || e); process.exit(1); });
