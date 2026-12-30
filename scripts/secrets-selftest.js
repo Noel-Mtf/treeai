@@ -1,0 +1,153 @@
+'use strict';
+/*
+ * Titkok önteszt: a forrás nem tartalmaz beégetett titkot, a build idején bekerülő
+ * titok (GOOGLE_CLIENT_SECRET) a környezeti változóból / .env fájlból kerül a
+ * buildbe, és a .gitignore kizárja a helyi titokfájlokat.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+
+const ROOT = path.resolve(__dirname, '..');
+const gen = require('./build-secrets');
+const runtime = require('../src/main/build-secrets');
+
+/* 1. .env olvasó: komment, export, idézőjelek, CRLF, üres sorok */
+const parsed = gen.parseEnv('# komment\r\nexport A=egy\nB = "kettő három"\nC=\'négy\'\n\nrossz sor\nD=\n');
+assert.strictEqual(parsed.A, 'egy');
+assert.strictEqual(parsed.B, 'kettő három');
+assert.strictEqual(parsed.C, 'négy');
+assert.strictEqual(parsed.D, '');
+assert.strictEqual(parsed['rossz sor'], undefined);
+assert.strictEqual(runtime.parseEnv('X=1\n# c\n').X, '1', 'a futásidejű olvasó ugyanazt a formátumot érti');
+
+/* 2. A build-generátor: környezeti változó elsőbbséggel, utána a .env fájl */
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'treeai-secrets-'));
+const dotenv = path.join(tmp, '.env');
+const outFile = path.join(tmp, 'build-secrets.json');
+fs.writeFileSync(dotenv, 'GOOGLE_CLIENT_SECRET=dotenv-ertek-123456\n', 'utf8');
+
+assert.deepStrictEqual(gen.collect({ env: {}, dotenvFile: dotenv }), { GOOGLE_CLIENT_SECRET: 'dotenv-ertek-123456' }, 'a .env fájlból olvas');
+assert.deepStrictEqual(gen.collect({ env: { GOOGLE_CLIENT_SECRET: 'env-ertek-987654' }, dotenvFile: dotenv }), { GOOGLE_CLIENT_SECRET: 'env-ertek-987654' }, 'a környezeti változó előbbre való');
+assert.deepStrictEqual(gen.collect({ env: {}, dotenvFile: path.join(tmp, 'nincs-ilyen.env') }), {}, 'nincs titok → üres');
+
+/* 3. write / clean: csak akkor ír fájlt, ha van titok; a clean törli */
+let res = gen.write({ outFile, env: {}, dotenvFile: dotenv });
+assert.strictEqual(res.written, true);
+assert.deepStrictEqual(res.keys, ['GOOGLE_CLIENT_SECRET']);
+assert.deepStrictEqual(JSON.parse(fs.readFileSync(outFile, 'utf8')), { GOOGLE_CLIENT_SECRET: 'dotenv-ertek-123456' });
+assert.strictEqual(gen.write({ outFile, env: {}, dotenvFile: path.join(tmp, 'nincs.env') }).written, false, 'titok nélkül nem ír fájlt');
+assert.strictEqual(fs.existsSync(outFile), false, 'titok nélkül a régi build-secrets.json is törlődik');
+gen.write({ outFile, env: { GOOGLE_CLIENT_SECRET: 'valami' }, dotenvFile: dotenv });
+assert.strictEqual(gen.clean({ outFile }).removed, true);
+assert.strictEqual(fs.existsSync(outFile), false);
+
+/* 4. A futásidejű olvasó: környezeti változó → érték; titok nélkül üres (nem hibázik) */
+const savedEnv = process.env.GOOGLE_CLIENT_SECRET;
+runtime._ignoreFilesForTests(true);
+delete process.env.GOOGLE_CLIENT_SECRET;
+assert.strictEqual(runtime.googleClientSecret(), '', 'titok nélkül üres érték, nem hiba');
+assert.strictEqual(runtime.has('GOOGLE_CLIENT_SECRET'), false);
+process.env.GOOGLE_CLIENT_SECRET = '  env-titok-123456  ';
+assert.strictEqual(runtime.googleClientSecret(), 'env-titok-123456', 'a környezeti változóból jön, levágva');
+assert.strictEqual(runtime.source('GOOGLE_CLIENT_SECRET'), 'környezeti változó');
+assert.strictEqual(runtime.has('GOOGLE_CLIENT_SECRET'), true);
+if (savedEnv === undefined) delete process.env.GOOGLE_CLIENT_SECRET; else process.env.GOOGLE_CLIENT_SECRET = savedEnv;
+runtime._ignoreFilesForTests(false);
+
+/* 5. A forrásban és a dokumentációban nincs beégetett titok */
+const SECRET_RE = new RegExp('GO' + 'CSPX-' + '[A-Za-z0-9_-]{16,}');
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'release', 'artifacts', '.git', '.firebase']);
+const TEXT_EXT = new Set(['.js', '.json', '.md', '.yml', '.yaml', '.html', '.css', '.txt', '.bat', '.py', '.example']);
+const hits = [];
+const walk = (dir) => {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(ent.name)) continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) { walk(full); continue; }
+    if (ent.name === 'build-secrets.json' || ent.name === '.env') continue; // helyi/generált fájlok, a .gitignore kizárja
+    const ext = path.extname(ent.name);
+    if (!TEXT_EXT.has(ext) && ent.name !== '.gitignore') continue;
+    let text = '';
+    try { text = fs.readFileSync(full, 'utf8'); } catch (_) { continue; }
+    if (SECRET_RE.test(text)) hits.push(path.relative(ROOT, full));
+  }
+};
+walk(ROOT);
+assert.deepStrictEqual(hits, [], 'nincs beégetett Google kliens-titok a forrásban: ' + hits.join(', '));
+assert.ok(!/clientSecret\s*:\s*['"][^'"]{10,}['"]/.test(fs.readFileSync(path.join(ROOT, 'src', 'main', 'store.js'), 'utf8')), 'a store.js nem tartalmaz kliens-titok értéket');
+
+/* 6. A .gitignore kizárja a helyi titokfájlokat */
+const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+for (const need of ['.env', 'src/main/build-secrets.json']) {
+  assert.ok(gitignore.split(/\r?\n/).includes(need), `a .gitignore kizárja: ${need}`);
+}
+assert.ok(fs.existsSync(path.join(ROOT, '.env.example')), 'van .env.example minta a fejlesztéshez');
+
+/* 7. A buildkonfiguráció és a workflow átadja a titkot a buildnek */
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+assert.strictEqual(pkg.build.beforePack, 'scripts/before-pack.js', 'az electron-builder beforePack hookja be van állítva');
+const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release-windows.yml'), 'utf8');
+assert.ok(/GOOGLE_CLIENT_SECRET:\s*\$\{\{\s*secrets\.GOOGLE_CLIENT_SECRET\s*\}\}/.test(wf), 'a workflow a GitHub Secretsből veszi a GOOGLE_CLIENT_SECRET-et');
+assert.ok(wf.includes('scripts/build-secrets.js') || wf.includes('build-secrets'), 'a workflow ellenőrzi a titkot');
+assert.ok(!SECRET_RE.test(wf), 'a workflow-ban nincs beégetett titok');
+// 11. kör: a kiadás a GitHub Releases-re megy, a Hosting deploy szolgáltatásfiókkal (a titok neve a workflow-ban)
+assert.ok(/FIREBASE_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT\s*\}\}/.test(wf), 'a workflow a GitHub Secretsből veszi a FIREBASE_SERVICE_ACCOUNT-ot');
+assert.ok(/permissions:\s*\n\s*contents:\s*write/.test(wf), 'a workflow-nak contents: write joga van a GitHub Release-hez');
+assert.ok(/gh release create/.test(wf) && /gh release upload/.test(wf), 'a workflow a gh CLI-val tölt fel a GitHub Release-be');
+assert.strictEqual(pkg.build.publish.provider, 'github', 'a build publish provider github');
+assert.strictEqual(pkg.build.publish.owner, 'Noel-Mtf');
+assert.strictEqual(pkg.build.publish.repo, 'treeai');
+assert.strictEqual(pkg.build.publish.releaseType, 'release');
+const fbJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase.json'), 'utf8'));
+assert.ok(fbJson.hosting.ignore.includes('**/*.exe') && fbJson.hosting.ignore.includes('**/*.blockmap'), 'a firebase.json kizárja az .exe és .blockmap fájlokat a Hostingról');
+const updaterSrc = fs.readFileSync(path.join(ROOT, 'src', 'main', 'updater.js'), 'utf8');
+assert.ok(updaterSrc.includes('https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest') || updaterSrc.includes('releases/latest'), 'az updater beépített csatornája a GitHub Releases');
+assert.ok(/const DEFAULT_FEED = `https:\/\/github\.com\/\$\{GITHUB_OWNER\}\/\$\{GITHUB_REPO\}\/releases\/latest`/.test(updaterSrc), 'az updater DEFAULT_FEED-je a GitHub Releases legutóbbi kiadása');
+const pubUpdate = require('./publish-update');
+assert.strictEqual(pubUpdate.downloadUrlFor('TreeAI-Setup-0.2.3.exe'), 'https://github.com/Noel-Mtf/treeai/releases/latest/download/TreeAI-Setup-0.2.3.exe', 'a letöltő link a GitHub Releases legutóbbi kiadására mutat');
+
+/* 8. A Beállítások → Fiók fül nem kapja meg a beépített Firebase konfigot és a Google kliens-titkot (0.2.7) */
+if (!process.env.TREEAI_DATA_DIR) process.env.TREEAI_DATA_DIR = path.join(tmp, 'data');
+require('../src/main/config').initPaths(path.join(tmp, 'userData'));
+const store = require('../src/main/store');
+if (!store.getSettings()) store.initStore();
+const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'main', 'main.js'), 'utf8');
+assert.ok(mainSrc.includes('account: store.publicAccount(s.account)'), 'a főfolyamat a maszkolt accountot adja át a felületnek');
+assert.ok(!/account:\s*\{\s*\.\.\.store\.FIREBASE_WEB_CONFIG/.test(mainSrc), 'a publicSettings nem adja ki a beépített Firebase konfigot');
+const builtinView = store.publicAccount(store.getSettings().account);
+assert.deepStrictEqual(builtinView, {}, 'beépített beállításoknál a felület üres account-ot kap (nincs látható Firebase adat)');
+assert.deepStrictEqual(store.publicAccount(null), {}, 'hiányzó accountnál sincs látható beépített adat');
+/* 8b. Firebase-zár (0.3.5): egyéni Firebase projekt nem adható meg, a tárolt értéket a beépített írja felül. */
+const FB = store.FIREBASE_WEB_CONFIG;
+const lockedAttempt = store.normalizeAccount({
+  apiKey: 'sajat-kulcs', authDomain: 'sajat-projekt.firebaseapp.com', projectId: 'sajat-projekt', appId: '1:2:web:3',
+  storageBucket: 'sajat.appspot.com', messagingSenderId: '123', measurementId: 'G-SAJAAT', googleClientId: 'sajat-kliens.apps.googleusercontent.com', googleClientSecret: 'sajat-titok-123456'
+});
+for (const k of Object.keys(FB)) assert.strictEqual(lockedAttempt[k], FB[k], `a(z) ${k} mezőt a beépített érték írja felül`);
+assert.strictEqual(lockedAttempt.googleClientId, store.GOOGLE_OAUTH.clientId, 'a Google kliens-azonosító is a beépített marad');
+assert.strictEqual(lockedAttempt.googleClientSecret, 'sajat-titok-123456', 'a Google OAuth kliens-titok továbbra is újra megadható');
+assert.strictEqual(store.normalizeAccount({ googleClientSecret: '' }).googleClientSecret, store.GOOGLE_OAUTH.clientSecret, 'üres kliens-titoknál a beépített (vagy build) titok marad');
+assert.deepStrictEqual(store.normalizeAccount({ apiKey: '', projectId: '' }).projectId, FB.projectId, 'üres Firebase-mezőnél is a beépített projekt él');
+store.updateSettings({ account: { apiKey: 'sajat-kulcs', projectId: 'sajat-projekt', googleClientId: 'sajat-kliens' } });
+assert.strictEqual(store.getSettings().account.projectId, FB.projectId, 'settings:update után is a beépített projectId van a tárolóban');
+assert.strictEqual(store.getSettings().account.apiKey, FB.apiKey, 'settings:update után is a beépített apiKey van a tárolóban');
+assert.strictEqual(store.getSettings().account.googleClientId, store.GOOGLE_OAUTH.clientId, 'settings:update után is a beépített Google kliens-azonosító van a tárolóban');
+const customView = store.publicAccount({ ...store.normalizeAccount({}), apiKey: 'sajat-kulcs', projectId: 'sajat-projekt' });
+assert.deepStrictEqual(customView, {}, 'a felület felé semmilyen Firebase felülírás nem megy át (Firebase-zár)');
+assert.ok(!('googleClientSecret' in customView), 'a Google kliens-titok soha nem megy át a felületre');
+const modalsSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'modals.js'), 'utf8');
+for (const id of ['accApiKey', 'accAuthDomain', 'accProjectId', 'accAppId', 'accGoogleClientId']) {
+  assert.ok(!modalsSrc.includes(`id="${id}"`), `a Fiók fülön nincs szerkeszthető ${id} mező`);
+}
+assert.ok(modalsSrc.includes('id="accFbLocked"') && modalsSrc.includes('nem módosítható'), 'a Fiók fül jelzi, hogy a Firebase projekt beépített és nem módosítható');
+assert.ok(modalsSrc.includes('id="accGoogleSecret"') && modalsSrc.includes('újra megadáshoz írd be'), 'a Google kliens-titok továbbra is újra megadható');
+assert.ok(!/for \(const key of \['apiKey'/.test(mainSrc.split("payload.patch.account")[1] || ''), 'a főfolyamat a settings:update-ben nem fogad el Firebase-mezőket');
+const settingsView = JSON.stringify(store.publicAccount(store.getSettings().account));
+assert.ok(!settingsView.includes(store.FIREBASE_WEB_CONFIG.apiKey), 'a beépített Firebase apiKey nem kerül a felületre');
+assert.ok(!settingsView.includes(store.GOOGLE_OAUTH.clientId), 'a beépített Google kliens-azonosító nem kerül a felületre');
+assert.ok(!settingsView.includes(store.GOOGLE_OAUTH.clientSecret || '\u0000'), 'a beépített Google kliens-titok nem kerül a felületre');
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('Titkok önteszt OK – .env olvasó, build-generátor (env/.env), write/clean, futásidejű olvasó, nincs beégetett titok a forrásban, .gitignore, workflow (GOOGLE_CLIENT_SECRET + FIREBASE_SERVICE_ACCOUNT, gh release, contents: write), GitHub publish, firebase.json ignore, GitHub letöltő link és a Fiók fül maszkolt account-ja (beépített Firebase konfig és Google kliens-titok nélkül) rendben.');
