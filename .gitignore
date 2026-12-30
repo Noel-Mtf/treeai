@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+*.log
+
+# Helyi titkok – soha ne kerüljenek a repóba vagy a forráscsomagba.
+.env
+.env.*
+!.env.example
+src/main/build-secrets.json
+*.pem
+*.key

@@ -1,0 +1,705 @@
+# TreeAI Android 1.0.5
+
+A TreeAI telefonos appja: **külön kódbázis, saját verziózással** (1.0.0-tól), a laptopos TreeAI 0.3.2
+távoli eléréséhez csatlakozva. Nem demó: a laptop app minden funkciója benne van, ami telefonon
+értelmes, a csak gépen működő dolgok (asztali kisállat, tálca, helyi Node/Python futtatás) pedig a
+**Távoli elérés** panelen át érhetők el, amikor a telefon a laptopra csatlakozik.
+
+- Csomagnév: `hu.treeai.android` (a hibakereső build `hu.treeai.android.debug`)
+- Nyelv: magyar felület, natív Android (Kotlin + Jetpack Compose, Material 3)
+- Android 8.0 (API 26) és újabb, cél: API 35
+- Körülbelül 17 300 sor Kotlin, 24 egységteszt-fájl (179 teszt)
+- **App ikon**: a laptopos TreeAI logója (zöld, lekerekített négyzet, fehér fa, sárga csillagok) – lásd
+  lent az „App ikon és logó” részt
+
+---
+
+## Mit tud?
+
+### 1.0.5 újdonságai
+
+- **Connectors – távoli MCP-alkalmazások**: a Beállítások → MCP fül alapnézete a **Connectors** katalógus,
+  3 968 távoli MCP-alkalmazással (Gmail, Google Drive, GitHub, Notion, Slack és a többi), magyar címmel,
+  leírással, kategóriával és állapotjelzéssel. A tetején a „Connectors | Helyi szerverek” váltóval a régi,
+  kézzel felvett MCP-kiszolgálók és az űrlap érhető el. Kereső (ékezet nélkül is), „★ Kiemeltek”,
+  kategória-chipek darabszámmal, „Több megjelenítése” lapozás.
+- **Valódi MCP OAuth 2.1 a telefonon**: felfedezés (`/.well-known/oauth-protected-resource` →
+  `/.well-known/oauth-authorization-server`), dinamikus ügyfél-regisztráció (DCR), PKCE S256, `state`
+  ellenőrzés, helyi `127.0.0.1` visszatérési cím, kód-csere, hozzáférési és frissítő token a titkos
+  tárolóban, lejárat előtti frissítés és 401-nál újrapróbálás. A „Bejelentkezés böngészőben” gomb a
+  rendszer böngészőjében nyitja meg a szolgáltatás engedélyező oldalát, a visszatérést a telefonos app
+  fogadja. Ahol a szolgáltatás nem enged automatikus regisztrációt (jellemzően a Google-végpontok), ott
+  a felhasználó adja meg a saját kliens-azonosítót és titkot (a titok a titkos tárolóba kerül, a
+  felületre nem kerül vissza). API-kulcsos szervereknél egyetlen mező, kulcs nélkülieknél a
+  „Csatlakozás” gomb elég; a kártyán látszik az állapot (Csatlakozva · N eszköz, Bejelentkezés
+  szükséges, API-kulcs szükséges, hiba) és a „Leválasztás”.
+- **Képszerkesztés a festővel**: a megnyitott képfájlok (png, jpg/jpeg, webp, gif, bmp, heic/heif, ico,
+  svg – amit a platform dekódol) a Festés panelen szerkeszthetők: ecset, radír, vonal, téglalap,
+  ellipszis, vonalvastagság, színek és egyéni hex szín, visszavonás, törlés. Mentés az eredeti fájlba
+  (PNG/JPEG/WEBP), „Mentés másként” a rendszer választójával és „Kép a chatbe”. A megnyitott kép
+  nézetéből a „🎨 Szerkesztés a festőben” gomb, a festőpanel képválasztójából pedig a kártya ceruza
+  gombja visz át.
+- **Generált kép a chatben**: a `generate_image` a beállított kép szolgáltatóval dolgozik; a kész kép
+  kártyaként jelenik meg a chatben „🎨 Megnyitás a festőben” gombbal.
+- **Több szolgáltató és modell – elég az API-kulcs**: 16 szolgáltató (OpenAI, Anthropic, Google Gemini,
+  DeepSeek, Groq, OpenRouter, Mistral, xAI, **NVIDIA NIM**, Together AI, Fireworks, Cerebras, Perplexity,
+  Ollama, LM Studio, egyéni végpont) kész végponttal és kész modelllistával; a modellválasztó (globális
+  és chatenkénti) a szolgáltatók modelljeit kínálja, a chathez mentett modell a szolgáltatót is váltja
+  (`szolgáltató|modell`, pl. `nvidia|meta/llama-3.3-70b-instruct`). A képmodell a Beállításokban és a
+  Festés panelen külön választható (OpenAI `gpt-image-1`/`dall-e-3`, Gemini `gemini-2.5-flash-image`,
+  NVIDIA NIM FLUX, Together/Fireworks/OpenRouter képmodellek).
+- **Tesztek**: 4 új tesztfájl (`ProvidersTest`, `ConnectorsTest`, `McpOAuthTest`, `PaintModelTest`).
+
+### 1.0.4 újdonságai
+
+- **Firebase-zár**: az Android kliens beépített `treeai-app` Firebase-projektet használ, ez nem módosítható; a jegyzet-szinkron szinkronkódja megmaradt.
+- **Chatenkénti modell**: a beszélgetés saját modellje felülírhatja az ügynök és a globális modell beállítását; a chatfejlécben és a gyors chatben állítható, a listában jelvény látszik.
+- **Csoportos chat meghívókóddal**: közös `treeaiGroups` Firestore-szerkezet, XXXXX-XXXXX kód, PBKDF2-HMAC-SHA256 kulcslevezetés és AES-256-GCM titkosított üzenetek.
+- **Kétirányú távoli vezérlés**: a telefon a laptop `/ctl/*` végpontjain keresztül kérhet vezérlést; a laptop jóváhagyása után élő JPEG-képet, koppintást, jobb kattintást, görgetést, gépelést, billentyűket, app-indítást és fájlátvitelt kezel. A telefon vezérlésekor a `k`/`f` relay-csatornákat egy folyamatos foreground figyelő fogyasztja, a `ctl_req` mindig telefonos jóváhagyást kap, a képernyőkép MediaProjection + ImageReader segítségével készül.
+
+### TreeBit és TreeByte
+
+- Két beépített asszisztens: **Bit** (a mindenes TreeBit) és **Byte** (a beépített TreeByte). Mindkettőnek
+  saját memóriája, saját rendszerpromptja és saját fájl-munkaterülete van.
+- Saját TreeBit és TreeByte hozható létre: név, emoji, rövid leírás, rendszerprompt, memória, modell,
+  hőmérséklet, eszközök be/ki. Minden ügynöknek több beszélgetése lehet (mint a Cherry Studióban).
+- A fejléc alatt egy kis **Bit | Byte** váltóval lehet a két világ között váltani; a Byte oldal keresője
+  kizárólag TreeByte ügynökök és az ő beszélgetéseik/üzeneteik között keres.
+- **Több üzenet egymás után**: az AI nem csak egy nagy választ ír, hanem – ahogy egy munkatárs –
+  több rövid üzenetet is küldhet egymás után (a válasz akár több üzenetre bomlik, köztük
+  eszközhívásokkal). Minden lépésnél kiírja, éppen mit csinál (keresés, oldal olvasása, fájl írása,
+  jegyzet, naptár, hívás, emlékezés stb.), és a művelet-kártyára kattintva a megfelelő nézet nyílik meg.
+- **Fájlok a chatben**: a létrehozott fájlok nem csak az oldalpanelen, hanem a beszélgetésben is
+  megjelennek letölthető/megnyitható kártyaként (Bit és Byte egyaránt).
+- **Terv mód**: nagyobb kérésnél előbb tervet mutat (lépések listája), a felhasználó jóváhagyja
+  („Terv jóváhagyása” / „Módosítom” / „Mégse”), és csak utána kezd dolgozni. Kapcsolható a beírómező
+  mellett és a Beállításokban is.
+- **Háttérfeladatok**: a Bit vagy egy Byte a háttérben is dolgozhat, amíg mást csinálsz; kész,
+  megszakadt vagy segítséget kérő feladatról értesítés jön, koppintásra a feladat beszélgetése nyílik meg.
+- **Bit → Byte delegálás**: a `run_background_task` eszközzel a Bit (vagy bármely ügynök) munkát adhat
+  egy TreeByte-nak, a feladat a Feladatok panelen és értesítésben követhető.
+- **Makrók** (Automatizálás panel): leírt lépéssor, amit az ügynök végrehajt, és egy koppintásra
+  újra lejátszik; **ütemezett feladatok** (Ütemezés panel): ismétlődő feladat adott napokon és időpontban,
+  akkor is, ha az app épp nincs nyitva.
+- **Globális keresés** a beszélgetésekben, jegyzetekben, fájltudásban, fájlokban és memóriában.
+- **Prompt-könyvtár**: mentett utasítások, egy koppintásra a beírómezőbe kerülnek.
+- **Statisztika**: tokenhasználat, becsült költség, havi bontás, **havi költségkeret** (USD) figyelmeztetéssel
+  80% és 100% felett. Minden válasz mellett látszik a tokenhasználat és a becsült költség; a számításhoz
+  beépített árlista (GPT-4o, GPT-4o mini, GPT-4.1, o3/o4-mini, Claude, Gemini, DeepSeek stb.) és a
+  Beállításokban megadható egyéni ár (bemenet/kimenet 1M tokenre) szolgál.
+- **Értesítések**: ha egy háttérfeladat kész, megszakad vagy segítséget kér (beállítható, hanggal is).
+- **Quick Chat**: a Geminire emlékeztető, lapos, ovális lebegő ablak a képernyő alján – ugyanaz a
+  TreeBit motor (webes keresés `web_search`-csel, több üzenet, művelet-kártyák). Belépés: a fejléc
+  beszélgetés-buborék gombja, a ☰ menü „Gyors chat” csempéje, vagy a launcher ikonjának hosszú nyomása
+  utáni „Gyors chat” parancsikon. A kis ablak a képernyő tetejére húzható, koppintással nagyítható
+  (megnyílik a fő app a beszélgetéssel). Mellékleteket a fő chat beírómezőjében lehet csatolni.
+
+### Bevásárlás több áruházból (1.0.1)
+
+- **Áruház-semleges**: az AI bármely áruház termékoldalát be tudja olvasni (JSON-LD `Product`, Open
+  Graph, microdata, gyakori ár- és névjelölők). Beépített ismert áruházak: Tesco, Auchan, Spar,
+  Interspar, Penny, Lidl, Aldi, Rossmann, DM, MediaMarkt, Alza, eMAG, IKEA (és amelyik hiányzik, azt
+  az általános útvonal kezeli).
+- **Keresés több áruházban egyszerre** (`shop_search`), majd a találatokból `basket_add`-dal kerül a
+  tétel a beszélgetés kosarába. Ha egy termék az egyik áruházban nincs vagy drágább, a másikból
+  kerül a kosárba – a kosár **áruházanként csoportosít**.
+- **Összesítő kosárkártya a chatben** (és a ☰ → **Bevásárlás** panelen): áruházanként a tételek
+  (termék, márka, ár, mennyiség), részösszeg, kiszállítás (ha ismert), áruházi végösszeg, végül a
+  teljes végösszeg. Több pénznem esetén pénznemenként külön végösszeg látszik. A kártyáról a kosár
+  megnyitható az áruház oldalán.
+- **Titkos adatűrlap** (☰ → Beállítások / Bevásárlás → „Adatok megadása”): a bankkártya-adatokat és a
+  szállítási címet **egyszer** kell megadni. Az adatok az **AndroidKeyStore-ban őrzött AES-256-GCM
+  kulccsal titkosítva**, az app saját tárolójában vannak; az AI csak azt látja, hogy „meg vannak adva”
+  (maszkolt összegzés), a kártyaszámot és az adatokat soha nem kapja meg.
+- **Fizetés előtt megáll**: a `basket_checkout` eszköz áruházanként megnyitja a kosár oldalát a
+  beépített böngészőben, és a böngésző panel **„Kosár adatainak kitöltése”** gombjával (kártya ikon)
+  a titkos adatokkal kitölti az űrlapmezőket – **soha nem kattint a fizetésre és nem küldi el az
+  űrlapot**. A kitöltés végén a felület összegzi, mi sikerült és mi hiányzik; a „Megrendelés” gombot
+  a felhasználó nyomja meg, ha jóváhagyja. A kártyaszámot a képernyőn maszkolva mutatja.
+
+### Elágazás és kép-export (1.0.1)
+
+- **Elágazás**: bármely üzenetnél (a felhasználóé és az AI-é is) az „Elágazás innen” gombbal új
+  beszélgetés indul a beszélgetés addigi részével (az üzenetig, a tervvel és a kosárral együtt); az
+  eredeti beszélgetés változatlanul megmarad. Az új ág címe „… – ág”, és jelölve van, hogy melyik
+  beszélgetésből ágazott le.
+- **Kép-export**: a beszélgetés fejlécében lévő gombbal a **teljes beszélgetés**, az egyes üzenetek
+  mellett lévő gombbal pedig egy **üzenet** menthető PNG-ként a telefon **Képek/TreeAI** mappájába
+  (a chat buborékjai és a szereplők neve is belekerül).
+
+### Visszavonás (undo) (1.0.1)
+
+- Minden fájl- és szerkesztési művelet előtt az app pillanatképet ment (a művelet előtti állapotról),
+  így az AI munkája **visszavonható**: `write_file`, `delete_file`, `note_update`, `fk_write`, a
+  Fájltudásba felvett dokumentumok, valamint a szerkesztő panelen mentett fájlok.
+- A chatben a művelet-kártyán **„Visszavonás”** gomb jelenik meg, ha a művelet visszavonható; a
+  `undo_list` / `undo_last` eszközzel az AI is listázhatja, illetve visszavonhatja a legutóbbit.
+- A pillanatképek a munkaterületen, legfeljebb 80 bejegyzésig és 3 MB-ig tárolódnak; a túl nagy fájl
+  visszavonhatatlanként jelenik meg. A már visszavont művelet újra nem vonható vissza.
+
+### OCR és dokumentumok (1.0.1)
+
+- **Szkennelt PDF és kép OCR**: a Fájltudásba felvett PDF-ek (az első 8 oldal) és képek szövegét a
+  beépített, offline **ML Kit szövegfelismerő** (latin betűk, magyar ékezetek) olvassa ki; a kiolvasott
+  szöveg kerül a tudásbázisba. A munkaterület fájljaira az `ocr_file` eszköz is használható.
+- **DOCX**: a Fájltudás a Word `.docx` fájlok szövegét is kiolvassa (a `word/document.xml`-ből,
+  bekezdések és tabulátorok megtartásával).
+- A szöveges fájlok, PDF-ek, képek, DOCX és HTML mellett a nagy anyagok csonkolva (40 000 karakter)
+  kerülnek be. Az `ocr_file`, `read_file`, `fk_list`, `fk_read`, `fk_write`, `note_read`, `note_update`,
+  `search_files`, `delete_file`, `memory_list`, `memory_remove`, `task_list`, `task_status`,
+  `task_cancel`, `macro_list`, `macro_run` eszközökkel az AI közvetlenül is dolgozhat a fájlokkal,
+  jegyzetekkel, emlékekkel, feladatokkal és makrókkal.
+
+### Mappafigyelő (1.0.1)
+
+- A ☰ → **Figyelők** panelen **Storage Access Frameworkkel** kijelölhető egy mappa (pl. Letöltések
+  vagy egy külön mappa), kiválasztható, melyik TreeBit/TreeByte dolgozza fel az új fájlokat, és
+  megadható egy utasítás (pl. „Dolgozd fel ezt a számlát, és tedd a jegyzeteim közé”) valamint
+  fájlminta (`*.pdf, *.jpg` – csillag és kérdőjel is, alapból minden fájl).
+- A **WorkManager** 15 percenként (az Android legkisebb periódusa) ellenőrzi a mappát, és az új vagy
+  módosított fájlokra háttérfeladatot indít a kiválasztott ügynökkel (a fájl nevével, méretével,
+  idejével és az utasítással). A futások listája (fájl, idő, feladat, hiba) a panelen látszik; a
+  figyelő ki- és bekapcsolható, törölhető. A rejtett, ideiglenes fájlok (`~$…`, `.…`, `.tmp`,
+  `.crdownload`, `.part`) kimaradnak, és csak a legalább 4 másodperce stabil fájlok indulnak el.
+
+### Képgenerálás, árfolyam, útvonalterv (1.0.1)
+
+- **`generate_image`**: képet készít egy OpenAI-kompatibilis képvégponttal (a Beállításokban megadott
+  `baseUrl` és API-kulcs, a „Képmodell” mezőben megadható modellnévvel, alapból `gpt-image-1`), és
+  a munkaterületre menti; a kép a chatben is megjelenik.
+- **`fx_rates`**: devizaárfolyamok az Európai Központi Bank nyilvános, kulcs nélküli API-járól
+  (táblázatot is adhat a chatben).
+- **`route_plan`**: útvonaltervet nyit a Google Térképen (gyalog, autóval, kerékpárral vagy
+  tömegközlekedéssel) a telefon helyéről (vagy megadott kiindulópontból) a célhoz – a `get_location`
+  és `get_weather` mellett ez is a helyzethez kötött kérdéseket szolgálja ki.
+
+### Fájlmegnyitás és szerkesztés (1.0.3)
+
+A TreeAI-val megnyitott fájlok a saját nézetükben nyílnak meg, helyben szerkeszthetők és menthetők, és
+az AI is látja és módosítja őket a chatből.
+
+- **Megnyitás**: a Fájlok panel „Fájl megnyitása a TreeAI-val” gombja vagy a Kezdőképernyő
+  „Megnyitott fájlok” csempéje (📂) – többfájlos választóval. A rendszer „Megnyitás ezzel”, „Megosztás”
+  és „Megosztás több fájllal” lapjairól is átvehető (ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE).
+  A megnyitott fájlok a **Megnyitott fájlok** panelen listázva vannak (típus, méret, × bezárás); az
+  aktív fájl a Kezdőképernyőn a beírómező fölötti „📂 Megnyitva: …” jelzéssel is látszik.
+- **Támogatott típusok** (a fájlnév kiterjesztése alapján):
+  - szöveg és kód: txt, md, html, htm, json, xml, yaml, yml, js, mjs, cjs, jsx, ts, tsx, css, scss,
+    less, kt, kts, kotlin, java, py, c, cpp, h, cs, go, rs, php, rb, swift, sh, bash, bat, cmd, ps1,
+    sql, ini, cfg, conf, toml, log, env, srt, vtt, tex, vue, svelte, **svg**;
+  - kép: png, jpeg, jpg, gif, webp, heic, heif, bmp, ico, avif, tif, tiff;
+  - PDF; dokumentum: docx, doc, rtf, odt; táblázat: xlsx, xls, csv, tsv; prezentáció: pptx;
+  - hang: mp3, wav, ogg, m4a, flac, aac, opus, wma; videó: mp4, mov, avi, mkv, webm, 3gp, m4v, wmv;
+  - archívum: zip, rar, 7z.
+- **Nézetek és helyi szerkesztés**:
+  - *Szöveg/kód/SVG*: monospace szerkesztő, „Mentés” – visszaírja az eredeti fájlba (tartós SAF
+    engedéllyel), ha az nem írható, a munkapéldányba ment és jelzi.
+  - *Dokumentum*: docx/odt/rtf bekezdései szerkeszthető szövegként (mentéskor az eredeti fájl
+    bekezdései cserélődnek le – a gazdag formázás egyszerűsödik); a régi bináris .doc csak olvasható.
+  - *Táblázat*: csv/tsv Táblázat/Szöveg váltóval, cellánként szerkeszthető; xlsx lapfülekkel és
+    szerkeszthető cellákkal – mentéskor csak a megváltozott cellák íródnak vissza a lap XML-jébe.
+    Az öreg .xls-hez jelzés (alakítsd át xlsx-re).
+  - *Prezentáció*: pptx diák szöveggel, lapozva.
+  - *Kép*: nagyítás/kicsinyítés gombok, csippentés és húzás.
+  - *PDF*: beépített PdfRenderer néző, lapozás, nagyítás.
+  - *Hang*: MediaPlayer lejátszó (lejátszás/szünet, ±10 mp). *Videó*: beépített VideoView vezérlővel.
+  - *Archívum* (zip/rar/7z): tartalomjegyzék mappákkal (behúzott fa), fájlra koppintva megnyílik;
+    „Kibontás mappába…” – SAF mappaválasztó, a mappaszerkezet megmarad, a kibontott fájlok gombként
+    jelennek meg és megnyithatók; „Kibontott ZIP mentése…” – a kibontott tartalmat ZIP-ként a
+    választott helyre menti (telefon vagy laptop).
+- **AI**: a megnyitott fájl a chat kontextusában van (`opened_file`, `read_opened_file`,
+  `write_opened_file` eszköz). A read formátum szerint olvas: szöveg/kód, docx/odt/rtf/doc, xlsx/csv/tsv,
+  pptx, archívum-lista; PDF és kép esetén OCR. A write szöveget, docx/odt/rtf-et, csv/tsv-t és xlsx-et
+  (első lap, tabulátorral tagolt sorok) ír, és mentéskor az eredeti fájlba is visszaír. Az „AI szerkesztés”
+  gomb a chatbe visz, előre kitöltött kéréssel („A megnyitott „…“ fájlt szerkeszd: ”); a „A chatbe”
+  gomb a kiolvasott szöveget a beírómezőbe teszi.
+- **Korlátok** (őszintén): az .xls régi Excel-formátum csak jelzést kap; a docx/odt/rtf szerkesztés a
+  bekezdésszöveget cseréli (a stílusok, képek elvesznek); az xlsx-írás a lap XML-jét szerkeszti, valódi
+  Excelben nem lett ellenőrizve; a heic/ico megjelenítése a telefon dekóderétől függ; hang/videó
+  átirat (transcribe) Androidon nincs – az AI jelezni tudja, hogy ehhez a laptop Távoli elérés kell.
+
+### Eszközök (62 beépített + MCP)
+
+Az AI a következő eszközöket használhatja (mindegyik művelet-kártyaként is látszik a chatben):
+
+**Alap (27):** `open_app`, `open_url`, `open_panel`, `web_search`, `fetch_url`, `get_location`,
+`get_weather`, `add_calendar_event`, `list_calendar_events`, `send_email`, `call`, `set_alarm`,
+`notify`, `speak`, `share_text`, `take_note`, `search_notes`, `list_files`, `read_file`, `write_file`,
+`remember`, `run_background_task`, `add_schedule`, `create_knowledge`, `opened_file`, `read_opened_file`,
+`write_opened_file`
+
+**Új (35):** `shop_search`, `shop_product`, `basket_add`, `basket_update`, `basket_remove`,
+`basket_show`, `basket_clear`, `shop_profile`, `shop_setup`, `basket_checkout`, `ocr_file`,
+`delete_file`, `search_files`, `note_read`, `note_update`, `fk_list`, `fk_read`, `fk_write`,
+`memory_list`, `memory_remove`, `task_list`, `task_status`, `task_cancel`, `macro_list`, `macro_run`,
+`undo_last`, `undo_list`, `watch_add`, `watch_list`, `watch_remove`, `watch_toggle`, `watch_scan`,
+`fx_rates`, `route_plan`, `generate_image`
+
+Plusz **MCP**: a Beállítások → **MCP** fül alapnézete az 1.0.5-től a **Connectors** katalógus (3 968
+távoli MCP-alkalmazás, lásd lent), a „Helyi szerverek” váltóval pedig tetszőleges saját MCP szerver
+adható meg (Streamable HTTP végpont, opcionális token; a titok a titkos tárolóba kerül). Mindkét fajta
+szerver eszközei `mcp_<szerver>_<eszköz>` néven kerülnek az AI eszközei közé, és a TreeBit és a TreeByte
+is használhatja őket. Az eszközsémákat a `GeminiSchema` tisztítja a Gemini által elfogadott
+részhalmazra (a `propertyNames`, `exclusiveMinimum`, `const`, `$ref`, `oneOf`, `$defs`,
+`additionalProperties` stb. kulcsok kimaradnak – ez korábban HTTP 400-at okozott a laptopon).
+
+#### Connectors – távoli MCP-alkalmazások, elég bejelentkezni (1.0.5)
+
+- A katalógus a laptopos 0.3.6-tal közös `app/src/main/assets/connectors.json` (3 968 bejegyzés: 228
+  kézi, magyar szöveggel + 3 740 a hivatalos MCP Registryből; 1 641 OAuth-os ebből 1 492 automatikus
+  ügyfél-regisztrációval és 149 saját kliens-azonosítóval, 225 API-kulcsos, 2 102 kulcs nélküli, 37
+  kiemelt, 15 kategória). A kártyákon ott a kategória, a hitelesítés módja és a „MCP Registry” jelzés.
+- **Keresés és szűrés**: a kereső a címben, névben, leírásban, kategóriában, azonosítóban és a weboldal
+  címében keres, ékezet és kis-nagybetű nélkül is; „★ Kiemeltek (37)”, „Mind (3968)” és kategória-chipek
+  darabszámmal; egyszerre 60 kártya, „Több megjelenítése” gombbal.
+- **Csatlakozás** (`mcp/McpOAuth.kt`, `mcp/Connectors.kt`, `mcp/Mcp.kt`):
+  - *Bejelentkezés böngészőben* – OAuth 2.1 DCR-rel: semmit nem kell beállítani, a gomb megnyitja a
+    böngészőt, bejelentkezel és engedélyezed, a többit az app intézi.
+  - *Saját kliens* – a fejlesztői oldalon létrehozott OAuth alkalmazás kliens-azonosítója és titka
+    (a titok a `SecretStore`-ba kerül); a felület kiírja a visszatérési címet
+    (`http://127.0.0.1:<port>/callback`).
+  - *API-kulcs* – egyszer beírt kulcs a `SecretStore`-ba (`mcp:<id>:apikey`), utána a szerver azonnal
+    használható.
+  - *Kulcs nélkül* – a „Csatlakozás” gomb elég.
+- A csatlakoztatott szerver bekerül a helyi MCP-listába (`connectorId` jelöléssel), eszközei a
+  `tools/list` után azonnal elérhetők; a „Leválasztás” törli a szervert és a hozzá tartozó titkokat és
+  tokeneket. A tokenek a `SecretStore`-ban (AndroidKeyStore-kulccsal titkosítva) vannak, naplóba és
+  beállításfájlba nem kerülnek.
+
+### Jegyzet, Festés, Fájltudás (mint a Cherry Studióban)
+
+- A jobb oldali (telefonon: hamburgerrel nyíló, teljes képernyős) panelen **Jegyzet**, **Festés** és
+  **Fájltudás**, a panel tetején a módok közötti váltógombokkal (AI, Jegyzet, Festés, Fájltudás, …).
+- **Jegyzet**: írás közben a Markdown eszköztár a kijelölt szöveget formázza (félkövér, dőlt, címsorok,
+  listák, idézet, kód, kódblokk, hivatkozás, táblázat, vonal), a szem gombbal pedig formázott előnézet
+  vált (ugyanaz a Markdown-motor, mint a chatben). A Bit és a Byte is hozzáfér a jegyzetekhez
+  (`take_note`, `search_notes`, `note_read`, `note_update`), és egy gombbal a jegyzet átküldhető a
+  párosított laptopra is.
+- **Festés**: ujjal rajzolás, szín (és egyéni hex szín), vastagság, radír, vonal, téglalap, ellipszis,
+  visszavonás, törlés, kép mentése a munkaterületre. **Képszerkesztés (1.0.5)**: egy megnyitott vagy
+  generált képfájl a festőben nyílik meg (png, jpg/jpeg, webp, gif, bmp, heic/heif, ico, svg – amit a
+  platform dekódol), a műveletek a képre kerülnek, és menthetők az eredeti fájlba (PNG/JPEG/WEBP),
+  „Mentés másként” a rendszer választójával vagy a chatbe. Nagyon nagy képnél a vászon legfeljebb
+  2048 képpontig kicsinyít (`PaintModel.sampleSizeFor`). A képgenerálás a Festés panelről is indítható
+  a beállított kép szolgáltatóval.
+- **Fájltudás**: feltölthető anyagok (nem azonos a memóriával): szöveg, Markdown, HTML, DOCX, PDF és
+  kép (utóbbi kettő OCR-rel), amelyekből a kérdéshez illő részek bekerülnek a promptba (kulcsszavas
+  pontozás + karakerkeret). A dokumentumok szerkeszthetők (a szerkesztő panelen), és a módosítás
+  visszavonható.
+- **Szerkesztő**: a fájlok a helyükön szerkeszthetők (bármely fájltípus), mentés előtt pillanatkép
+  készül, így a felülírás visszavonható.
+
+### Távoli elérés (a laptop 0.3.5-tel)
+
+- **Párosítás** a laptopon látható kóddal (a kód és a titok a telefonon tárolva, a titokból származik az
+  átjáró szobája és a titkosítás kulcsa – AES-256-GCM, bitre ugyanaz, mint a laptop `relay.js`-ében).
+- Két útvonal: **LAN** (ugyanazon a Wi-Fi-n, közvetlen HTTP a laptop `remote.js` végpontjaira) és
+  **átjáró** (Firestore-alapú üzenetsor a `treeai-app` projektben, ingyenes Spark csomagon is működik,
+  ha nem ugyanazon a hálózaton vannak). A kliens automatikusan a LAN-t próbálja előbb, és átjáróra vált.
+- Ami a telefonról elérhető: a laptop ügynökei és beszélgetései (olvasás, írás, új beszélgetés,
+  törlés, leállítás), fájlok feltöltése/letöltése, a laptop jegyzetei, és a laptop műveletei
+  (pl. megnyitás, futtatás, megosztás a laptop TreeBit/Byte felé).
+- Ami csak a laptopon működik (asztali kisállat, tálca, helyi shell) – a távoli elérésen át érhető el.
+- **Telefon mint vezérlő**: vezérlési kérés, laptop-jóváhagyás figyelése, képernyőkép-lekérés, koppintás és alap billentyűparancsok; az AI-eszközök között elérhető a `remote_screen`, `remote_click`, `remote_swipe`, `remote_key`, `remote_type`, `remote_app`, `remote_push_file`, `remote_pull_file`, `remote_ctl_start` és `remote_ctl_stop`.
+- **Telefon mint vezérelt eszköz**: a `PhoneControlService` foreground szolgáltatás MediaProjection-képernyőmegosztást és wake lockot használ, a `TreeAiAccessibilityService` pedig gesztusokat, globális gombokat, szövegbevitelt és appindítást tud végrehajtani. Ehhez a felhasználónak külön engedélyeznie kell a képernyőmegosztást, a kisegítő szolgáltatást és – Android 13+ rendszeren – az értesítéseket.
+- **Korlátok**: teljesen kikapcsolt telefon nem ébreszthető; alvó, de bekapcsolt készüléknél a wake lock és a foreground értesítés segít, de a gyártói akkumulátor-optimalizálás továbbra is megállíthatja a szolgáltatást. A képernyőzár feloldását a felhasználónak kell engedélyeznie.
+- **Telefon vezérlésének feltételei**: Beállításokban kapcsold be a „Távoli vezérlés engedélyezése a laptopról” kapcsolót; a rendszer Beállítások → Kisegítő lehetőségek alatt engedélyezd a „TreeAI vezérlés” szolgáltatást; az első munkamenetnél engedélyezd a képernyőfelvételt. A jóváhagyási Activity zárt képernyőn is megjelenhet, de PIN/minta/jelszó feloldását Android-biztonsági okból nem végzi el.
+- **Fájlok és biztonság**: a telefonra érkező fájlok a Letöltések/TreeAI mappába kerülnek, a `pull` csak ezt a mappát és az app saját külső TreeAI mappáját olvashatja. A relay minden üzenete AES-256-GCM borítékban és 240 000 karakteres darabokban megy; a fogyasztó a feldolgozott dokumentumokat törli.
+
+### Jegyzet-szinkron és „+ Note” widget
+
+Az 1.0.2-es Android kliens a cím és a törzs helyett csak titkosított `ct` mezőt ír a Firestore-ba: a kulcs PBKDF2-HMAC-SHA256 (210000 iteráció, 32 bájt), az AES-256-GCM boríték pedig base64url formában az IV||tag||ciphertext bájtokat tartalmazza. A szinkronkódot trimeli, a régi plaintext jegyzeteket be tudja olvasni, és migrációs jelzővel a következő szinkronkor titkosított dokumentumra cseréli őket. Ismeretlen titkosítási verzió vagy dekódolási hiba az adott szinkront leállítja helyi módosítás/felülírás nélkül. Az ütközésfeloldás LWW: újabb `updatedAt` nyer, egyezéskor a törlés, élő-élő egyezéskor pedig a desktop nyer az Androiddal szemben. Az Android 1.0.1 az új titkosított dokumentumokat nem tudja olvasni.
+
+- A főképernyőn egy **+ Note** widget: a TreeAI logójával, egy érintéssel új jegyzet, ami azonnal a
+  Firestore-ba kerül.
+- A jegyzetek a `treeaiNotes/<syncId>/notes` gyűjteményben, titkosítva utaznak; a szinkronkód ugyanaz,
+  mint a laptopon (Beállítások → Jegyzet-szinkron). Így a telefonon írt jegyzet a laptopon és fordítva
+  is megjelenik.
+
+### Asszisztens, megosztás, értesítések
+
+- **Rendszerasszisztens**: a TreeAI beállítható a telefon alapértelmezett asszisztensévé (hosszan nyomott
+  Home/gomb). Az asszisztens felületen a kérés mehet a Bitnek vagy egy Byte-nak, és az AI a telefon
+  eszközeit (appok nyitása, naptár, Gmail, hívás, GPS, MCP) is tudja használni – engedéllyel.
+- **Megosztás a TreeAI-nak**: bármely appból „Megosztás → TreeAI” szöveget, képet vagy fájlt küld a
+  kiválasztott TreeBit/TreeByte beszélgetésébe (a címzettlistában ott van Bit és Byte is), vagy – ha
+  párosított laptop van – közvetlenül a laptopra is továbbítható.
+- **Hang**: beszédbevitel (magyar felismerés, ha a telefonon elérhető) és szövegfelolvasás (`speak`).
+- **Értesítések**: az értesítések kis ikonja a TreeAI logójából készült fehér sziluett (fa).
+
+### App ikon és logó (1.0.1)
+
+Az app ikonja a **laptopos TreeAI logója**, csak a telefonra méretezve (a `treeai/build/icon.png`
+512×512-es képéből generálva):
+
+- `res/mipmap-{mdpi..xxxhdpi}/ic_launcher.png` – a logó pontosan (48/72/96/144/192 px), lekerekített
+  zöld négyzettel, fehér fával és sárga csillagokkal;
+- `ic_launcher_round.png` – ugyanaz kör alakú maszkkal (a gradient zöld háttérrel együtt);
+- **adaptív ikon** (API 26+): `mipmap-anydpi-v26/ic_launcher.xml` és `ic_launcher_round.xml` –
+  `@drawable/ic_launcher_background` (a logó zöld színátmenete, 432×432) és
+  `@drawable/ic_launcher_foreground` (a fa és a csillagok a 66 dp-es biztonságos körön belül, hogy a
+  launcher bármilyen maszkja – kör, négyzet, lekerekített négyzet – ne vágja le);
+- `res/drawable-nodpi/ic_logo.png` – a widget logója (a „+ Note” widget tetején);
+- `res/drawable-{mdpi..xxxhdpi}/ic_stat_treeai.png` – az értesítések kis ikonja (a fa fehér sziluettje).
+
+---
+
+## Első indítás
+
+1. Telepítsd az APK-t (`TreeAI-Android-1.0.5.apk`).
+2. Nyisd meg: a főképernyőn a fejlécben „TreeAI”, balra a ☰ (hamburger), alatta a **Bit | Byte** váltó.
+3. ☰ → **Beállítások** → **Modell**: válaszd ki a szolgáltatót (OpenAI, Anthropic, Google Gemini,
+   DeepSeek, Groq, OpenRouter, Mistral, xAI, NVIDIA NIM, Together, Fireworks, Cerebras, Perplexity,
+   Ollama, LM Studio vagy egyéni végpont) – a végpontot és a modelllistát az app hozza –, és csak az
+   API-kulcsot írd be, majd válassz modellt. A kép szolgáltató és a képmodell külön is beállítható.
+   Kulcs nélkül is működik minden más (jegyzetek, festés, távoli elérés), csak az AI-válaszokhoz kell.
+4. ☰ → **Beállítások** → **MCP**: a Connectors katalógusból (3 968 távoli MCP-alkalmazás) a kártyán a
+   „Bejelentkezés böngészőben” / „Kliens megadása és bejelentkezés” / „API-kulcs megadása” / „Csatlakozás”
+   gombbal lehet csatlakozni; a „Helyi szerverek” váltóval saját MCP-kiszolgáló adható meg.
+5. Engedélyek: értesítés (Android 13+), mikrofon (hangbevitel), hely (időjárás, útvonalterv), névjegyzék
+   nélkül is megy minden. A helyet a Beállítások → Engedélyek és a `get_location` eszköz kéri.
+6. Távoli elérés: a laptopon TreeAI → Beállítások → Távoli elérés → „Párosítás indítása” (kód + titok),
+   a telefonon ☰ → **Távoli elérés** → „Párosítás”, és írd be a kódot.
+7. Bevásárláshoz: ☰ → **Bevásárlás** → „Adatok megadása” – a kártya- és szállítási adatok egyszeri,
+   titkosított megadása (az AI nem látja).
+
+---
+
+## Beállítások
+
+| Szakasz | Mit állít be |
+|---|---|
+| Modell | szolgáltató-választó 16 kész szolgáltatóval (OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, NVIDIA NIM, Together, Fireworks, Cerebras, Perplexity, Ollama, LM Studio, egyéni) – csak az API-kulcsot kell beírni, a végpont és a modelllista kész; `baseUrl`, API-kulcs, modell, hőmérséklet, topP, max token, stream, árak (bemenet/kimenet 1M tokenre); **kép szolgáltató és képmodell** külön (Automatikus, vagy szolgáltató + modell, vagy kézzel `szolgáltató\|modell`), kép végpont felülírása |
+| MCP és Connectors | a Connectors katalógus (3 968 távoli MCP-alkalmazás) és a „Helyi szerverek” nézet (saját Streamable HTTP MCP-kiszolgáló token-nel) |
+| Költség és keret | havi keret USD-ben, kihasználtság, értesítés 80%/100%-nál |
+| Viselkedés | értesítés be/ki, hang, automatikus cím, terv mód, tudásbázis használata, GPS engedély |
+| Jegyzet-szinkron | szinkron be/ki, szinkronkód, azonnali szinkron |
+| Frissítés | automatikus frissítés be/ki, „Frissítés keresése” |
+| Engedélyek | értesítés, mikrofon, hely, naptár, telefon, telepítés |
+| Névjegy | verzió, build |
+
+A beállítások (köztük az API-kulcs) az app saját, más appok elől elzárt tárolójában (`filesDir/db`)
+vannak, nem a megosztott tárhelyen. A beállításfájl nem kerül mentésbe és nem kerül a repóba. A
+bevásárlási kártyaadatok ettől külön, az AndroidKeyStore kulcsával titkosítva tárolódnak
+(`ShopProfile`), és a felület csak maszkolva mutatja őket.
+
+---
+
+## Felépítés
+
+```
+app/src/main/java/hu/treeai/android/
+  TreeApp.kt            Application: adatbázis, csatornák, értesítések, ütemezés, mappafigyelő
+  MainActivity.kt       főképernyő, engedélykérés, fájlválasztó, megosztás/intent fogadása, auto-frissítés
+  QuickChatActivity.kt  lebegő ovális Quick Chat (átlátszó ablak)
+  ShareActivity.kt      „Megosztás → TreeAI” (szöveg, kép, fájl, több fájl)
+  AssistantActivity.kt  rendszerasszisztens belépő
+  NoteQuickActivity.kt  „+ Note” gyorsjegyzet (widget és parancsikon)
+  NoteWidgetProvider.kt a + Note widget (a TreeAI logójával)
+  core/                 Core.kt (JSON, base64url, sha256, formázók), Notify.kt, Intents.kt, AppHost.kt
+  model/Models.kt       adatmodellek (Agent, Conversation, Message, Note, TaskItem, ScheduleItem,
+                        BasketItem, FolderWatcher, WatchRun, Plan, ToolTrace, …)
+  data/Db.kt            helyi tároló (JSON fájlok) + StateList-ek, beállítások, KV
+  llm/Llm.kt            LLM kliens (Gemini natív, OpenAI-kompatibilis, stream, eszközhívások, árak)
+  llm/Providers.kt      a 16 szolgáltató (végpont, kulcs-oldal, modell- és képmodell-lista), modellhivatkozás
+                        (`szolgáltató|modell`), kulcs- és végpontfeloldás chatre és képre
+  llm/GeminiSchema.kt   az eszközsémák tisztítása a Gemini részhalmazára
+  data/SecretStore.kt   titkos tároló (AndroidKeyStore-kulcs + AES-256-GCM): szolgáltatókulcsok, MCP-tokenek
+  agent/Prompt.kt       rendszerprompt, tudásbázis-válogatás, terv-JSON olvasása
+  agent/Tools.kt        a 27 alap eszköz (a megnyitott fájl eszközeivel)
+  agent/ToolsExtra.kt   a 35 új eszköz (bevásárlás, OCR, fájl/jegyzet/fk/emlék/feladat/makró, undo,
+                        figyelők, árfolyam, útvonal, képgenerálás)
+  agent/Engine.kt       az ágensmotor (stream, több üzenet, eszközök, terv, háttérfeladatok, makrók,
+                        elágazás, költség)
+  agent/Branch.kt       üzenet-elágazás (új beszélgetés a megadott üzenetig)
+  shop/Shop.kt          áruházak, termékadat-kinyerés (JSON-LD, OG, microdata), kosár, összegzés,
+                        kosárkártya JSON, fizetési űrlap kitöltő szkript (kattintás nélkül)
+  shop/ShopProfile.kt   a titkos kártya-/szállítási adatok (AndroidKeyStore + AES-256-GCM)
+  undo/Undo.kt          pillanatképek, visszavonás (Undo, UndoActions)
+  export/ChatImage.kt   a beszélgetés/üzenet kirajzolása PNG-re, mentés a Képek/TreeAI mappába
+  ocr/Ocr.kt            ML Kit szövegfelismerés (PDF első 8 oldala, képek)
+  docparse/DocParse.kt  DOCX, HTML és szöveges fájlok kiolvasása a Fájltudásba
+  fileio/FileOpenSupport.kt  fájltípus-felismerés, szövegkódolás, zip/rar/7z lista és kibontás,
+                        docx/odt/rtf/pptx/xlsx/csv olvasás-írás (tiszta JVM, tesztelhető)
+  fileio/OpenedFiles.kt  a megnyitott fájlok állapota, SAF megnyitás/mentés, kibontás mappába
+  pricing/Pricing.kt    beépített árlista, költségbecslés, USD formázás
+  watch/Watchers.kt     mappafigyelő logika (minták, stabil fájlok, futások, utasítás)
+  watch/WatchScan.kt    SAF mappaolvasás, WorkManager (15 perc), háttérfeladat indítása
+  mcp/Mcp.kt            MCP kliens (Streamable HTTP + SSE), OAuth- és API-kulcs-fejlécek, 401 után tokenfrissítés
+  mcp/McpOAuth.kt       OAuth 2.1 felfedezés, DCR, PKCE, helyi callback-szerver, token-tárolás és -frissítés
+  mcp/Connectors.kt     a Connectors katalógus (betöltés, keresés, szűrés, statisztika, szerverré alakítás)
+  paint/PaintModel.kt   a festő tiszta logikája (képformátumok, méretezés, színek, alakzatok, mentési név)
+  schedule/Scheduler.kt ütemezett feladatok (AlarmManager + BootReceiver)
+  remote/RemoteClient.kt   a laptop végpontjai (LAN + átjáró), titkosított átjáró-csomagok
+  remote/RelayCrypto.kt    AES-256-GCM, HKDF, szoba, darabolás (bitre ugyanaz, mint a laptop relay.js)
+  remote/FirestoreClient.kt Firestore REST kliens anonim Firebase-bejelentkezéssel
+  sync/CloudNotes.kt    jegyzet-szinkron a Firestore-ba
+  update/Updater.kt     GitHub Releases frissítő + APK telepítés (FileProvider)
+  ui/                   Theme, Common, State, Voice, Home, PanelsCore, PanelsNotes (Jegyzet, Festés és
+                        képszerkesztő, Fájltudás), PanelsSettings, PanelsConnectors (MCP: Connectors és
+                        Helyi szerverek), PanelsRemote, PanelsShop (Bevásárlás, titkos adatűrlap,
+                        Figyelők, kosárkártya), PanelsOpener (Megnyitott fájlok, formátumonkénti
+                        nézők/szerkesztők), App
+app/src/main/assets/connectors.json    a Connectors katalógus (3 968 bejegyzés, a laptopos 0.3.6-tal közös)
+app/src/main/res/       ikonok (mipmap-*, drawable-nodpi/ic_launcher_foreground.png, ic_launcher_background.png,
+                        ic_logo.png, drawable-*/ic_stat_treeai.png), layout/note_widget.xml
+app/src/test/java/hu/treeai/android/   egységtesztek (JVM; a Firestore-teszt helyi HTTP szerverrel)
+docs/firestore-rules.txt               a Firestore biztonsági szabályai
+.github/workflows/android.yml          GitHub Actions: teszt + release APK + feltöltés a laptop kiadásába (a régi Android APK-k törlésével)
+```
+
+---
+
+## Build és tesztek
+
+Előfeltétel: JDK 17 és Android SDK (platform 35, build-tools 35). A Gradle wrapper (8.11.1) a repóban van.
+
+```bash
+# egységtesztek (JVM, gyors)
+./gradlew :app:testDebugUnitTest
+
+# hibakereső APK
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+
+# kiadási APK (aláírás nélkül a debug kulccsal; CI-ben a GitHub Secrets kulcsával)
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk
+```
+
+A tesztek a `app/src/test/java/hu/treeai/android/` mappában vannak:
+
+| Teszt | Mit ellenőriz |
+|---|---|
+| `RelayCryptoTest` | a laptop `relay.js`-ével közös titkosítási vektorok (szoba, kulcs, boríték), körkörös titkosítás, idegen kulcs és módosított boríték elutasítása, darabolás/összerakás sorrend nélkül és hiányosan is |
+| `FirestoreClientTest` | anonim bejelentkezés, 401 → token-frissítés → újrapróbálás, lapozás `nextPageToken`-nel, PATCH/DELETE, 404-es gyűjtemény és 404-es törlés, 403-as hiba, a jegyzet-szinkron szoba-azonosítója |
+| `GeminiSchemaTest` | a tiltott séma-kulcsok eltávolítása rekurzívan, a megengedettek megmaradása, `type` tömb normalizálása, `const` → `enum` |
+| `UpdaterTest` | verzió tisztítása, `TreeAI-Android-<verzió>.apk` felismerése (a `.exe` és a `-debug.apk` nem az), verzió-összehasonlítás |
+| `PromptTest` | a terv-JSON olvasása (sima, kódblokkos, szövegbe ágyazott, hibás), a tudásbázis-válogatás pontozása és kerete |
+| `CoreTest` | base64url, SHA-256 ismert vektor, automatikus cím, USD/dátum/időtartam formázók, relatív idő |
+| `McpTest` | az MCP eszköznevek tisztítása, előtag, 64 karakteres korlát |
+| `ShopTest` | áruház-felismerés URL-ből és névből, árfolyam- és ár-olvasás (magyar és európai formátum), JSON-LD és Open Graph termékadat, találati lista, kosár (hozzáadás, összevonás, mennyiség, törlés), áruházankénti és pénznemenkénti összegzés, kosárkártya JSON és szöveg, a kártyaadatok maszkolása és ellenőrzése (Luhn, kártyatípus, lejárat), a fizetési űrlap kitöltő szkriptje (kattintás és űrlapküldés nélkül), a kitöltési jelentés összegzése |
+| `PricingTest` | a beépített árlista és a modellnév normalizálása, az egyéni ár felülírása, USD formázás |
+| `WatchersTest` | ideiglenes fájlok kiszűrése, fájlminták (`*`, `?`, kis-nagybetű), az utasítás helyettesítései (`{{file}}`, `{{name}}`, `{{folder}}`, `{{size}}`, `{{mtime}}`), új és módosított fájlok felismerése, a 4 másodperces stabilitás, a legfeljebb 10 induló feladat, a futáslista 30 elemes korlátja, az állapotszöveg |
+| `UndoTest` | pillanatkép és visszavonás (fájl, jegyzet, Fájltudás), a 80 bejegyzés és 3 MB korlát, a visszavont művelet újra nem vonható vissza, a legutóbbi visszavonható kiválasztása (beszélgetésre és ügynökre szűrve) |
+| `DocParseTest` | DOCX szövegkinyerés (bekezdés, tabulátor, sortörés), HTML szöveg, a támogatott kiterjesztések, a 40 000 karakteres csonkolás |
+| `ChatImageTest` | a szöveg tördelése, a beszélgetés sorai (csak kész, nem üres üzenetek), az üzenet sorai |
+| `BranchTest` | elágazás a megadott üzenetig (üzenetek, azonosítók, cím „– ág” nélkül is egyszer, a terv és a kosár megmarad), ismeretlen üzenet esetén nincs ág |
+| `ProvidersTest` (13) | a 16 szolgáltató előre beállított végpontja (köztük az NVIDIA NIM `https://integrate.api.nvidia.com/v1`), modell- és képmodell-listája, a `szolgáltató\|modell` hivatkozás feloldása, a kulcs kiválasztása (szolgáltatónkénti kulcs, majd az aktív beállítás), a helyi szolgáltatók kulcs nélkül, a képmodell feloldása és a feliratok |
+| `ConnectorsTest` | a katalógus betöltése (minta JSON + a valódi asset: legalább 200 bejegyzés, magyar cím/leírás/kategória, OAuth-adatok), a statisztika és a `count` egyezése, keresés ékezet és kis-nagybetű nélkül („gmail”, „naptar”), kiemelt szűrő, kategória-szűrés, a szerverré alakítás (`mcp-` előtag, `connectorId`, `useDcr`), a csatlakozás felismerése |
+| `McpOAuthTest` (16) | PKCE a RFC 7636 vektorral és a kihívás hossza, `state`, base64url, a `WWW-Authenticate` `resource_metadata` és `realm` olvasása (idézőjellel és nélküle), az origin porttal, a `well-known` útvonalak az RFC 8414 szerint, az engedélyező URL összes paramétere (kódolt visszatérési cím, `code_challenge_method=S256`, scope, resource, meglévő lekérdezéshez `&`), a token-végpont hitelesítési módjának kiválasztása és a Basic fejléc, a token rekord (lejárat, `expires_in` szövegként, a refresh token megmaradása), form-kódolás és lekérdezés-olvasás, az `OAuthEntry` JSON-körkörösítése, a titoktároló kulcsai |
+| `PaintModelTest` (7) | a képkiterjesztések (png, jpg, jpeg, webp, gif, bmp, heic, ico, svg), az eredeti formátum megtartása és a PNG-tartalék, a képpont-méretezés (kettő hatvány, legfeljebb 2048), a hex szín olvasása és kiírása, a téglalap normalizálása, a vonal/téglalap/ellipszis pontjai, a mentési név, a színpaletta |
+| `FileOpenSupportTest` (16) | a kért fájltípusok felismerése (kotlin, heic, 7z, mkv, pptx…), írható formátumok, BOM/UTF-8 dekódolás, ZIP körkörös írás-olvasás mappákkal és `only` szűréssel, OOXML bejegyzés-csere, biztonságos bejegyzésnevek (path traversal), szöveg írás-olvasás, docx/odt/rtf körkörös szerkesztés, pptx diák, xlsx cella-olvasás és -írás (cella törlése is), CSV idézőjeles elemzés, 7z lista és kibontás, archívum-lista |
+
+---
+
+## Kiadás (GitHub Actions)
+
+A `.github/workflows/android.yml` kézzel indítható (Actions → „Android APK készítése” → Run workflow)
+vagy `android-v*` címke feltolásakor fut. Amit csinál:
+
+1. JDK 17 + Android SDK, `./gradlew :app:testDebugUnitTest :app:assembleRelease` (a tesztek bukása esetén megáll);
+2. a release APK-t átnevezi `TreeAI-Android-<verzió>.apk`-ra, feltölti a futás mellé letölthető mellékletként;
+3. megkeresi a `Noel-Mtf/treeai` **legutóbbi kiadását**, és annak a fájljai közé feltölti az APK-t
+   (`gh release upload <címke> --clobber`). **Nem hoz létre új kiadást**, így a „latest” a laptopé marad,
+   és a laptop `latest.yml`-alapú frissítője semmit sem vesz észre.
+4. ugyanebből a kiadásból törli a korábbi `TreeAI-Android-*.apk` fájlokat (`gh release delete-asset`),
+   hogy mindig csak a legfrissebb Android APK legyen ott. A laptopos `.exe`-hez, `latest.yml`-hez és
+   `.blockmap`hez nem nyúl.
+
+### Szükséges GitHub Secrets
+
+| Titok | Mit tartalmaz | Hol kell |
+|---|---|---|
+| `KEYSTORE_BASE64` | a kiadási kulcstár (`.jks`) base64-ben (`base64 -w0 treeai-release.jks`) | Android repó |
+| `KEYSTORE_PASSWORD` | a kulcstár jelszava | Android repó |
+| `KEY_ALIAS` | a kulcs álneve (pl. `treeai`) | Android repó |
+| `KEY_PASSWORD` | a kulcs jelszava | Android repó |
+| `TREEAI_RELEASE_TOKEN` | GitHub token, amivel a futás a `Noel-Mtf/treeai` kiadásába tud írni (finomhangolt PAT: „Contents: Read and write” a `Noel-Mtf/treeai` repóra, vagy klasszikus `repo` token) | Android repó |
+
+Ha az Android kód a `Noel-Mtf/treeai` repóban, egy `android/` alkönyvtárban van, akkor a workflow
+`APP_DIR` sorát `android`-ra kell állítani, és a `TREEAI_RELEASE_TOKEN` helyett elég a futás saját
+`GITHUB_TOKEN`-je (a `permissions: contents: write` miatt írhat a kiadásba).
+
+A kulcstár egyszer készül (a gépen, nem a repóban):
+
+```bash
+keytool -genkeypair -v -keystore treeai-release.jks -alias treeai \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass <JELSZÓ> -keypass <JELSZÓ> -dname "CN=TreeAI, O=TreeAI, C=HU"
+base64 -w0 treeai-release.jks    # ezt kell a KEYSTORE_BASE64 titokba tenni
+```
+
+Ha a `KEYSTORE_BASE64` nincs beállítva, a workflow figyelmeztet, és az APK a debug kulccsal készül –
+telepíthető és használható, de egy későbbi, rendes kulccsal aláírt verzió nem tudja majd frissíteni
+(eltérő aláírás miatt). Éles kiadásnál ezért kell a kulcstár. A kulcstár és a jelszavak **soha** nem
+kerülnek a repóba (`.gitignore` védi őket).
+
+### Új verzió kiadása
+
+1. `app/build.gradle.kts`: `val appVersionName = "1.0.6"` (a `versionCode` ebből számolódik:
+   `fő*10000 + mellék*100 + javítás`, így mindig nő, és az Android elfogadja frissítésként).
+2. `README.md`: verzió és változásnapló frissítése.
+3. Commit + push, majd Actions → „Android APK készítése” → Run workflow (vagy `android-v1.0.6` címke).
+4. A telefonon a Beállítások → Frissítés (vagy automatikus frissítés) megtalálja az új APK-t.
+
+---
+
+## Firestore szabályok
+
+A `docs/firestore-rules.txt` tartalmazza a teljes szabálykészletet. Lényege:
+
+- `treeaiRelay/{room}/{doc=**}` – olvasás/írás bejelentkezett (anonim) felhasználónak; a tartalom
+  végponttól végpontig titkosított, a szoba a titokból származik;
+- `treeaiNotes/{syncId}/{doc=**}` – ugyanígy, a jegyzet-szinkronhoz;
+- minden más tilos.
+- A csoportos beszélgetések a `treeaiGroups` gyűjteményben ugyanazzal a titkosított dokumentumformátummal működnek, mint a laptopos TreeAI.
+
+---
+
+## Amit a Sandboxon nem lehetett élesben kipróbálni
+
+Ezek a részek lefordulnak és a kód logikája tesztelt, de igazi telefonon/emulátoron nem futottak:
+
+- a teljes felület élőben (Compose képernyők, gesztusok, Quick Chat lebegő ablak, widget) – a Sandboxon
+  nincs emulátor és képernyő; az APK-t a GitHub Actions építi, az első igazi indítás a telefonon lesz;
+- az app ikon megjelenése a launcheren (a különböző maszkokkal) – az ikonok a laptopos logóból
+  generált PNG-k, az adaptív ikon rétegei és a sziluett egy előnézeti lapon ellenőrizve lettek, igazi
+  launcherben nem;
+- a rendszerasszisztens, a megosztás fogadása, a „+ Note” widget és az értesítések a telefon saját
+  rendszerfunkciói;
+- a valódi LLM-, időjárás-, kereső-, árfolyam- és helyhívások (a felhasználó saját API-kulcsa és
+  engedélyei kellenek);
+- a valódi áruházak oldalainak letöltése és a kosár-/fizetési űrlap kitöltése (a HTML-elemzés és a
+  kitöltő szkript egységteszttel, szimulált oldalakkal ellenőrzött; az áruházak oldalai és a
+  bejelentkezés/ cookie-k a telefonon derülnek ki; a kattintás és az űrlapküldés szándékosan nincs
+  a szkriptben);
+- az ML Kit OCR futásidő (modell letöltés, magyar ékezetek) és a DOCX-olvasás valódi fájlokon;
+- a fájlmegnyitó teljes felülete a telefonon: az ACTION_VIEW/SEND intentek, a rendszer fájlválasztója,
+  a PdfRenderer/VideoView/MediaPlayer, a SAF visszaírás és mappa-kiválasztás, a heic/ico dekódolás.
+  A logika (formátumfelismerés, ZIP/RAR/7z kibontás mappaszerkezettel, docx/odt/rtf/xlsx/csv olvasás
+  és írás, cella-szintű xlsx-frissítés) 16 egységteszttel ellenőrzött; az xlsx-írás valódi Excelben
+  nem lett kipróbálva;
+- a mappafigyelő SAF-mappaválasztása és a WorkManager 15 perces futása (a logika tesztelt, az
+  engedélyek és a háttérkorlátok a telefonon);
+- a `generate_image` valódi képszolgáltatással és a külső szolgáltatók (OpenAI, Anthropic, Gemini, NVIDIA
+  NIM, Together, Fireworks…) valódi hívása API-kulcs nélkül – a szolgáltatóválasztó logikáját, a
+  végpontokat, a modell- és képmodell-listákat, a kulcs kiválasztását és a kérés felépítését a
+  `ProvidersTest` ellenőrzi; a kép dekódolása/mentése (BitmapFactory, JPEG/WEBP mentés) és a
+  festővászon valódi képernyőn nem futott;
+- valódi MCP OAuth-bejelentkezés telefonon: a böngésző megnyitása, a visszatérés a
+  `http://127.0.0.1:<port>/callback` címre, az Android böngésző és az app közötti váltás, a
+  hozzáférési/refres token valódi `AndroidKeyStore`-os tárolása. A teljes folyamat logikája (felfedezés,
+  DCR, PKCE, `state`, token-csere, frissítés, a kérés felépítése) JVM-teszttel (`McpOAuthTest`) és a
+  katalógus valódi adatain futó `ConnectorsTest`-tel ellenőrzött, de valódi külső MCP-szerverrel
+  (pl. Gmail) a telefonon kell kipróbálni;
+- a Connectors katalógus `reachable`/`oauth` állapota a laptopos generáláskor mért adat (a telefon
+  nem ellenőrzi újra a végpontokat), és a Google-végpontok `manualClient` jelzése miatt Androidon a
+  felhasználónak saját kliens-azonosítót kell megadnia;
+- az APK aláírása és frissítése (a CI-ben a valódi kulccsal történik, itt csak debug kulccsal készült);
+- a távoli elérés a laptop 0.3.5-tel a telefonról (a titkosítás és a protokoll vektorai egyeznek a
+  laptopéval, a hálózati útvonalat a telefonon kell látni);
+- a kétirányú távvezérlés telefonos oldala igazi telefonon: a MediaProjection képernyőfelvétel
+  engedélykérése és JPEG-kockái, a TreeAiAccessibilityService tényleges kattintása/swipe-ja/Back/Home/
+  Legutóbbi appok gombja, a zárt képernyőn (alvó telefon) futó vezérlés és a PIN/feloldás, a háttérben
+  futó RelayControlService és az értesítésből nyíló jóváhagyó ablak. A logika (parancs-JSON, koordináta-
+  átváltás levélkerettel, frissítési ütemezés, WoL-csomag, jóváhagyás állapotgépe) JVM-tesztekkel
+  ellenőrzött; a telefon képernyőjén a laptop képe és a koppintás helye a telefonon derül ki;
+- a Wake-on-LAN ébresztés a laptopra a telefonról: a csomag felépítése tesztelt, de a legtöbb Android
+  nem támogatja a WoL-küldést, és alvó laptopot a Sandboxon nem lehet ébreszteni.
+
+---
+
+## Változásnapló
+
+### 1.0.5
+- **Connectors katalógus** a Beállítások → MCP fül alapnézetében: 3 968 távoli MCP-alkalmazás (228 kézi +
+  3 740 MCP Registry), magyar cím/leírás/kategória, 15 kategória, 37 kiemelt, kereső ékezet nélkül,
+  kategória- és hitelesítés-szűrők, állapotjelzés, „Több megjelenítése” lapozás; a régi kézi MCP-k és az
+  űrlap a „Helyi szerverek” nézetben maradt.
+- **Valódi MCP OAuth 2.1** (`mcp/McpOAuth.kt`): felfedezés (`oauth-protected-resource` →
+  `oauth-authorization-server` / OpenID), dinamikus ügyfél-regisztráció, PKCE S256, `state`, helyi
+  `127.0.0.1` callback-szerver (magyar visszajelző oldal), kód-csere, token-tárolás a `SecretStore`-ban,
+  lejárat előtti frissítés, 401-nál egyszeri újrapróbálás; saját kliens-azonosító/titok a nem DCR-es
+  szolgáltatókhoz; API-kulcsos és kulcs nélküli szerverek.
+- **`SecretStore`**: a szolgáltatókulcsok, MCP-tokenek, kliens-titkok és API-kulcsok egységes, titkosított
+  tárolója (a régi beállításfájlban lévő kulcsok átköltöznek).
+- **Képszerkesztés a festővel** (`paint/PaintModel.kt`, `ui/PanelsNotes.kt`): megnyitott/generált kép
+  szerkesztése ecsettel, radírral, vonallal, téglalappal, ellipszissel, színekkel és egyéni hex színnel,
+  vastagsággal, visszavonással; mentés az eredeti formátumba (PNG/JPEG/WEBP), „Mentés másként” SAF-fal,
+  „Kép a chatbe”; „🎨 Szerkesztés a festőben” a megnyitott képből.
+- **Generált kép a chatben**: a kész kép kártyaként jelenik meg „🎨 Megnyitás a festőben” gombbal.
+- **Több szolgáltató és modell** (`llm/Providers.kt`): 16 szolgáltató kész végponttal és modelllistával
+  (OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, NVIDIA NIM, Together, Fireworks,
+  Cerebras, Perplexity, Ollama, LM Studio, egyéni), szolgáltatónként tárolt kulcsok, `szolgáltató|modell`
+  hivatkozás a globális és a chatenkénti választóban, több szolgáltatós képgenerálás (OpenAI
+  `gpt-image-1`/`dall-e-3`, Gemini `gemini-2.5-flash-image`, NVIDIA NIM FLUX, Together/Fireworks/OpenRouter),
+  külön választható kép szolgáltató és képmodell a Beállításokban és a Festés panelen.
+- **Tesztek**: `ProvidersTest` (13), `ConnectorsTest`, `McpOAuthTest` (16), `PaintModelTest` (7).
+
+### 1.0.4
+- Firebase-zár a beépített `treeai-app` projektre.
+- Chatenkénti modellválasztás a fő chatben és a gyors chatben, modellprecedencia és válaszmodell-naplózás.
+- Csoportos chat meghívókóddal a `treeaiGroups` Firestore-szerkezetben; PBKDF2-HMAC-SHA256 (210 000 iteráció) és AES-256-GCM.
+- Teljes kétirányú távoli vezérlés: `k`/`f` relay-fogyasztó foreground service, telefonos jóváhagyó Activity, MediaProjection JPEG-kockák, AccessibilityService parancs-végrehajtás, biztonságos Download/TreeAI fájlátvitel és használható laptop-vezérlő panel.
+- A JVM tesztkészlet 132 tesztre bővült; a `RemoteControlTest` és a `RemoteControlExtendedTest` a parancs-JSON-t, a koordináta-átváltást (a levélkeretet is beszámító `fitPoint`), a frissítési ütemezést és a WoL-csomagot ellenőrzi.
+- A laptop-vezérlő panelen a koppintás és a hosszú nyomás annak a pontnak a koordinátáját küldi, ahova a felhasználó ért (nem a kép közepét), a képarány miatti fekete sávokat is beszámítva.
+- A csoportos protokoll, normalizálás, titkosítás, összefésülés, AI-trigger és modellprecedencia JVM-tesztekkel lefedve.
+
+### 1.0.3
+- **Helyi fájlmegnyitás és szerkesztés**: a TreeAI megnyitja a szöveg/kód, kép, PDF, dokumentum
+  (docx, doc, rtf, odt), táblázat (xlsx, xls, csv, tsv), prezentáció (pptx), hang, videó és archívum
+  (zip, rar, 7z) fájlokat – a Fájlok panel „Fájl megnyitása a TreeAI-val” gombjáról, a Megnyitott
+  fájlok panelről, vagy a rendszer „Megnyitás ezzel” / „Megosztás” lapjairól (ACTION_VIEW/SEND).
+- **Formátumonkénti nézetek**: szöveg/kód/SVG szerkesztő mentéssel; docx/odt/rtf bekezdés-szerkesztő;
+  csv/tsv és xlsx táblázat (lapfülek, cellák szerkesztése, mentéskor csak a módosított cellák íródnak
+  vissza); pptx diák; kép nagyítással/csippentéssel; beépített PDF néző (PdfRenderer, lapozás, zoom);
+  hang- és videólejátszó; archívum tartalomjegyzék mappákkal, kibontás SAF mappába és a kibontott
+  tartalom mentése ZIP-ként.
+- **AI**: `opened_file`, `read_opened_file`, `write_opened_file` eszközök; a megnyitott fájl a chat
+  kontextusában („📂 Megnyitva: …” jelzés a Kezdőképernyőn, „Megnyitott fájl” szakasz a
+  rendszerpromptban); „AI szerkesztés” gomb a megnyitott fájlból a chatbe; OCR képre és PDF-re.
+- **Könyvtárak**: Apache Commons Compress 1.27.1 + XZ 1.10 (7z), junrar 8.1.2 (rar),
+  androidx.documentfile 1.0.1 (SAF mappák).
+- **Tesztek**: `FileOpenSupportTest` (16 teszt), összesen 115 egységteszt.
+
+### 1.0.2
+- A CloudNotes szinkron címét és törzsét AES-256-GCM-mel titkosítja, PBKDF2-HMAC-SHA256 kulcsszármaztatással és közös cross-language borítékformátummal; plaintext `title`/`body` mező nem kerül felhőbe.
+- A régi 1.0.1-es plaintext jegyzetek visszafelé olvashatók és a következő szinkronkor titkosítva migrálódnak; az 1.0.1 kliens az új formátumot nem olvassa.
+- Determinisztikus LWW konfliktusfeloldás és törlés-tombstone kezelés, Firestore updateTime előfeltétellel a vak felülírások elkerülésére.
+- A `android.yml` feltöltés után törli a kiadás korábbi `TreeAI-Android-*.apk` fájljait, hogy mindig csak a legfrissebb APK legyen ott (a laptopos `.exe`-hez, `latest.yml`-hez és `.blockmap`hez nem nyúl).
+- Android verzió 1.0.2; új CloudNotes cross-language és LWW unit tesztek.
+
+### 1.0.1
+- **Bevásárlás több áruházból**: áruház-semleges termékadat-kinyerés (JSON-LD, Open Graph, microdata),
+  13 ismert áruház + általános útvonal, keresés több áruházban, kosár, összesítő kosárkártya a chatben
+  és a Bevásárlás panelen (áruházanként: termék, márka, ár, mennyiség, részösszeg, kiszállítás,
+  végösszeg; pénznemenkénti végösszeg), titkos kártya-/szállítási adatűrlap (AndroidKeyStore +
+  AES-256-GCM, az AI nem látja), fizetési űrlap kitöltése a beépített böngészőben kattintás és
+  beküldés nélkül – fizetés előtt megáll.
+- **Elágazás és kép-export**: új beszélgetés bármely üzenettől (az eredeti megmarad), a beszélgetés
+  vagy egy üzenet mentése PNG-ként a Képek/TreeAI mappába.
+- **OCR**: szkennelt PDF (első 8 oldal) és kép szövegének kiolvasása az offline ML Kit motorral;
+  DOCX-olvasás a Fájltudásba; `ocr_file` eszköz.
+- **Mappafigyelő**: SAF-fal kijelölt mappa figyelése (WorkManager, 15 perc), új/módosított fájlokra
+  háttérfeladat a kiválasztott ügynökkel, utasítás és fájlminta, futáslista, ki-/bekapcsolás.
+- **Visszavonás**: pillanatkép a fájl- és szerkesztési műveletek előtt (`write_file`, `delete_file`,
+  `note_update`, `fk_write`, szerkesztő mentés), „Visszavonás” a művelet-kártyán, `undo_list` /
+  `undo_last` eszköz.
+- **Új eszközök** (35): bevásárlás (10), OCR, fájl/jegyzet/Fájltudás/emlék/feladat/makró műveletek,
+  undo, figyelők, `fx_rates` (EKB-árfolyamok), `route_plan` (Google Térkép útvonal), `generate_image`
+  (OpenAI-kompatibilis képvégpont, „Képmodell” beállítás).
+- **Költség**: beépített árlista és válaszonkénti költségbecslés (a havi keret figyelmeztetéseihez).
+- **Új app ikon**: a laptopos TreeAI logója (legacy mipmap, kerek ikon, adaptív ikon gradient zöld
+  háttérrel és biztonságos zónás előtérrel), a „+ Note” widget logója és az értesítési kis ikon is a
+  logóból készült.
+- **Tesztek**: 7 új tesztfájl (Shop, Pricing, Watchers, Undo, DocParse, ChatImage, Branch).
+
+### 1.0.0
+- Első kiadás: teljes Android app külön kódbázison, saját verziózással.
+- TreeBit/TreeByte (Bit és Byte beépítve), több beszélgetés, saját memória és munkaterület, több üzenet
+  egymás után, látható művelet-kártyák, fájlok a chatben, terv mód, háttérfeladatok, Bit → Byte delegálás,
+  makrók, ütemezett feladatok, globális keresés, prompt-könyvtár, statisztika és havi keret, MCP.
+- Jegyzet (Markdown eszköztár, formázott előnézet), Festés, Fájltudás a jobb oldali panelen.
+- Távoli elérés a laptop 0.3.2-höz (LAN + titkosított Firebase átjáró), párosítás kóddal.
+- „+ Note” widget és jegyzet-szinkron a Firestore-ba.
+- Rendszerasszisztens, megosztás TreeAI-nak, Quick Chat, értesítések, hangbevitel és felolvasás.
+- Frissítés a GitHub Releases-ből, APK a laptop kiadásában, GitHub Actions workflow, egységtesztek.
