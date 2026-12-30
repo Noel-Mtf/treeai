@@ -116,7 +116,15 @@ for (const k of ['GOOGLE_MCP_CLIENT_ID', 'GOOGLE_MCP_CLIENT_SECRET']) {
   assert.ok(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(runtime.DEFAULT_GOOGLE_MCP_CLIENT_ID), 'a beépített kliens-azonosító Google-formátumú');
   if (a === undefined) delete process.env.GOOGLE_MCP_CLIENT_ID; else process.env.GOOGLE_MCP_CLIENT_ID = a;
   if (b === undefined) delete process.env.GOOGLE_MCP_CLIENT_SECRET; else process.env.GOOGLE_MCP_CLIENT_SECRET = b;
+  // A takarítás ellenőrzése a .env / build-secrets.json fájloktól függetlenül: a CI-ben a build-secrets.json
+  // és a környezeti változók is tartalmazzák a titkot, ezért itt mindkettőt félretesszük – csak azt nézzük,
+  // hogy a visszaállított környezettel és a fájlok nélkül újra nincs-e beépített kliens.
+  runtime._ignoreFilesForTests(true);
+  delete process.env.GOOGLE_MCP_CLIENT_ID; delete process.env.GOOGLE_MCP_CLIENT_SECRET;
   assert.strictEqual(runtime.hasGoogleMcpClient(), false, 'a takarítás után újra nincs beépített kliens');
+  runtime._ignoreFilesForTests(false);
+  if (a !== undefined) process.env.GOOGLE_MCP_CLIENT_ID = a;
+  if (b !== undefined) process.env.GOOGLE_MCP_CLIENT_SECRET = b;
 }
 // 11. kör: a kiadás a GitHub Releases-re megy, a Hosting deploy szolgáltatásfiókkal (a titok neve a workflow-ban)
 assert.ok(/FIREBASE_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT\s*\}\}/.test(wf), 'a workflow a GitHub Secretsből veszi a FIREBASE_SERVICE_ACCOUNT-ot');
