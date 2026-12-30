@@ -35,6 +35,8 @@ jobs:
       # A kiadásba íráshoz: ha az Android külön repóban van, ez egy Noel-Mtf/treeai-ra szóló token
       # (TREEAI_RELEASE_TOKEN titok); ha ugyanabban a repóban, elég a futás saját tokenje.
       GH_TOKEN: ${{ secrets.TREEAI_RELEASE_TOKEN || github.token }}
+      # A lépés-szintű feltételekben a secrets nem használható, ezért env-en át adjuk.
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
     steps:
       - name: Forrás letöltése
         uses: actions/checkout@v4
@@ -45,8 +47,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
+      # A GitHub ubuntu-latest futógépen az Android SDK már telepítve van (ANDROID_HOME /
+      # ANDROID_SDK_ROOT alatt, platformokkal és build-tools-szal). A korábbi
+      # android-actions/setup-android@v3 lépés elbukott („Failed to find package 'tools'”),
+      # mert a régi 'tools' csomag már nincs a Google SDK-tárában – ezért csak ellenőrizzük.
+      - name: Android SDK ellenőrzése
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then echo "::error::Nincs Android SDK a futógépen ($SDK)."; exit 1; fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          ls "$SDK/platforms" "$SDK/build-tools" || true
+          ls "$SDK/platforms" | grep -q 'android-35' || sdkmanager --sdk_root="$SDK" "platforms;android-35" >/dev/null
+          ls "$SDK/build-tools" | grep -q . || sdkmanager --sdk_root="$SDK" "build-tools;35.0.0" >/dev/null
 
       - name: Gradle gyorsítótár
         uses: gradle/actions/setup-gradle@v4
@@ -63,7 +76,7 @@ jobs:
           fi
 
       - name: Kiadási kulcstár visszaállítása
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
         working-directory: ${{ env.APP_DIR }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/treeai-release.jks"
