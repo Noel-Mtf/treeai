@@ -9,6 +9,8 @@ name: Android APK készítése
 #   3. A laptop TreeAI legutóbbi GitHub-kiadásába (Noel-Mtf/treeai, a legfrissebb kiadás) feltölti
 #      ugyanazt az APK-t. NEM hoz létre új kiadást, így a „latest” kiadás a laptop .exe-jéé marad,
 #      és a laptop latest.yml-alapú frissítője mit sem vesz észre.
+#   4. Ugyanabból a kiadásból törli a korábbi TreeAI-Android-*.apk fájlokat, hogy mindig csak a
+#      legfrissebb Android APK legyen ott. A laptopos .exe-hez, latest.yml-hez és .blockmaphez nem nyúl.
 #
 # Hol lakik az Android kód? A Noel-Mtf/treeai repóban az android/ alkönyvtárban (APP_DIR: android).
 # APP_DIR értékét állítsd „android”-ra (és a TREEAI_RELEASE_TOKEN helyett elég a futás GITHUB_TOKEN-je).
@@ -126,6 +128,19 @@ jobs:
           fi
           echo "Célkiadás: $TAG"
           gh release upload "$TAG" "$APK_FILE" --repo "$RELEASE_REPO" --clobber
+          # A korábbi Android APK-k törlése ugyanebből a kiadásból. Csak a TreeAI-Android-*.apk fájlokat
+          # érintjük, a laptopos .exe-t, latest.yml-t és .blockmapet nem.
+          OLD_APKS=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' \
+            | grep -E '^TreeAI-Android-.*\.apk$' | grep -Fxv "$APK_NAME" || true)
+          if [ -n "$OLD_APKS" ]; then
+            while IFS= read -r OLD_APK; do
+              [ -n "$OLD_APK" ] || continue
+              echo "Korábbi Android APK törlése: $OLD_APK"
+              gh release delete-asset "$TAG" "$OLD_APK" --repo "$RELEASE_REPO" --yes
+            done <<< "$OLD_APKS"
+          else
+            echo "Nincs törlendő korábbi Android APK a $TAG kiadásban."
+          fi
           AFTER=$(gh api "repos/$RELEASE_REPO/releases/latest" --jq .tag_name)
           echo "Legutóbbi kiadás feltöltés után: $AFTER"
           if [ "$AFTER" != "$TAG" ]; then
