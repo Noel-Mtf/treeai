@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "TreeAI – oldal és kijelölés küldése",
+  "short_name": "TreeAI",
+  "version": "1.0.0",
+  "description": "A megnyitott oldalt vagy a kijelölt szöveget egy kattintással a TreeAI TreeBit chatjébe küldi.",
+  "minimum_chrome_version": "102",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Küldés a TreeAI-nak",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "commands": {
+    "send-page": {
+      "suggested_key": { "default": "Alt+Shift+1" },
+      "description": "A megnyitott oldal küldése a TreeAI-nak"
+    },
+    "send-selection": {
+      "suggested_key": { "default": "Alt+Shift+2" },
+      "description": "A kijelölt szöveg küldése a TreeAI-nak"
+    }
+  }
+}
