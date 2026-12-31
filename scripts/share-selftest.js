@@ -27,13 +27,16 @@ const { createRunner } = require('../src/main/agent-runner');
       fillSecretInPage: async () => ({})
     });
     const emit = (ch, p) => events.push({ ch, p });
-    function waitEnd(from, timeout = 20000) {
+    /* Megvárja a futás(ok) végét. Ha runIds meg van adva, mindegyik futás chat:end eseményére vár
+     * (több címzettnél több futás indul, és ezek tetszőleges sorrendben végződhetnek). */
+    function waitEnd(from, timeout = 20000, runIds = null) {
       return new Promise((resolve, reject) => {
         const t0 = Date.now();
         const iv = setInterval(() => {
-          const e = events.slice(from).find((x) => x.ch === 'chat:end');
-          if (e) { clearInterval(iv); resolve(e.p); }
-          else if (Date.now() - t0 > timeout) { clearInterval(iv); reject(new Error('nincs chat:end 20 mp után')); }
+          const ends = events.slice(from).filter((x) => x.ch === 'chat:end' && (!runIds || runIds.includes(x.p.runId)));
+          const done = runIds ? runIds.every((id) => ends.some((e) => e.p.runId === id)) : ends.length >= 1;
+          if (done) { clearInterval(iv); resolve(ends[ends.length - 1].p); }
+          else if (Date.now() - t0 > timeout) { clearInterval(iv); reject(new Error('nincs chat:end ' + Math.round(timeout / 1000) + ' mp után')); }
         }, 40);
       });
     }
@@ -136,7 +139,7 @@ const { createRunner } = require('../src/main/agent-runner');
     assert.strictEqual(res.results.length, 2);
     assert.ok(res.results.every((r) => r.ok && r.conversationId && r.runId), 'mindkét címzett megkapta: ' + JSON.stringify(res.results));
     assert.notStrictEqual(res.results[0].conversationId, res.results[1].conversationId, 'külön beszélgetésben');
-    await waitEnd(from);
+    await waitEnd(from, 40000, res.results.map((r) => r.runId));
     assert.ok(store.getConversation(res.results[0].conversationId).messages.some((m) => m.role === 'assistant'), 'a Bit válaszolt a körüzenetre');
     assert.ok(store.getConversation(res.results[1].conversationId).messages.some((m) => m.role === 'assistant'), 'a Napsugár Byte válaszolt a körüzenetre');
 
