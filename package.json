@@ -1,0 +1,862 @@
+{
+  "name": "treeai",
+  "productName": "TreeAI",
+  "version": "0.4.2",
+  "description": "TreeAI – helyi, asztali AI munkatársak: TreeBit asszisztensek és TreeByte ügynökök saját memóriával, böngészővel és eszközökkel.",
+  "main": "src/main/main.js",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node scripts/smoke-test.js",
+    "dist": "node scripts/dist.js",
+    "secrets": "node scripts/build-secrets.js",
+    "dist:publish": "node scripts/dist.js --publish always",
+    "publish:update": "node scripts/publish-update.js"
+  },
+  "author": "TreeAI",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/newsreader": "^6.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "build": {
+    "appId": "hu.treeai.desktop",
+    "beforePack": "scripts/before-pack.js",
+    "productName": "TreeAI",
+    "copyright": "© 2026 TreeAI",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "scripts/treeai-mcp-stdio.js",
+      "extensions/treeai-browser/**",
+      "!extensions/treeai-browser/store/**",
+      "package.json",
+      "README.md",
+      "build/icon.png"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "txt",
+        "name": "Szöveges dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "md",
+        "name": "Markdown dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "html",
+        "name": "HTML dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "htm",
+        "name": "HTML dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "json",
+        "name": "JSON fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "xml",
+        "name": "XML fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "yaml",
+        "name": "YAML fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "yml",
+        "name": "YAML fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "js",
+        "name": "JavaScript fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "css",
+        "name": "CSS fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "kt",
+        "name": "Kotlin fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "png",
+        "name": "PNG kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "jpeg",
+        "name": "JPEG kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "jpg",
+        "name": "JPEG kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "gif",
+        "name": "GIF kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "svg",
+        "name": "SVG kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "webp",
+        "name": "WebP kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "heic",
+        "name": "HEIC kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "ico",
+        "name": "Ikon",
+        "role": "Editor"
+      },
+      {
+        "ext": "pdf",
+        "name": "PDF dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "docx",
+        "name": "Word dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "doc",
+        "name": "Word dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "rtf",
+        "name": "RTF dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "odt",
+        "name": "OpenDocument szöveg",
+        "role": "Editor"
+      },
+      {
+        "ext": "xlsx",
+        "name": "Excel táblázat",
+        "role": "Editor"
+      },
+      {
+        "ext": "xls",
+        "name": "Excel táblázat",
+        "role": "Editor"
+      },
+      {
+        "ext": "csv",
+        "name": "CSV táblázat",
+        "role": "Editor"
+      },
+      {
+        "ext": "tsv",
+        "name": "TSV táblázat",
+        "role": "Editor"
+      },
+      {
+        "ext": "pptx",
+        "name": "PowerPoint bemutató",
+        "role": "Editor"
+      },
+      {
+        "ext": "mp3",
+        "name": "MP3 hang",
+        "role": "Viewer"
+      },
+      {
+        "ext": "wav",
+        "name": "WAV hang",
+        "role": "Viewer"
+      },
+      {
+        "ext": "mp4",
+        "name": "MP4 videó",
+        "role": "Viewer"
+      },
+      {
+        "ext": "mov",
+        "name": "MOV videó",
+        "role": "Viewer"
+      },
+      {
+        "ext": "avi",
+        "name": "AVI videó",
+        "role": "Viewer"
+      },
+      {
+        "ext": "mkv",
+        "name": "MKV videó",
+        "role": "Viewer"
+      },
+      {
+        "ext": "webm",
+        "name": "WebM videó",
+        "role": "Viewer"
+      },
+      {
+        "ext": "zip",
+        "name": "ZIP archívum",
+        "role": "Editor"
+      },
+      {
+        "ext": "rar",
+        "name": "RAR archívum",
+        "role": "Editor"
+      },
+      {
+        "ext": "7z",
+        "name": "7z archívum",
+        "role": "Editor"
+      },
+      {
+        "ext": "bmp",
+        "name": "BMP kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "avif",
+        "name": "AVIF kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "tif",
+        "name": "TIFF kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "tiff",
+        "name": "TIFF kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "heif",
+        "name": "HEIF kép",
+        "role": "Editor"
+      },
+      {
+        "ext": "bat",
+        "name": "Kötegelt fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "cmd",
+        "name": "Kötegelt fájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "ps1",
+        "name": "PowerShell szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "sh",
+        "name": "Shell szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "bash",
+        "name": "Shell szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "zsh",
+        "name": "Shell szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "vbs",
+        "name": "VBScript",
+        "role": "Editor"
+      },
+      {
+        "ext": "c",
+        "name": "C forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "h",
+        "name": "C fejléc",
+        "role": "Editor"
+      },
+      {
+        "ext": "cc",
+        "name": "C++ forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "cpp",
+        "name": "C++ forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "cxx",
+        "name": "C++ forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "hpp",
+        "name": "C++ fejléc",
+        "role": "Editor"
+      },
+      {
+        "ext": "hh",
+        "name": "C++ fejléc",
+        "role": "Editor"
+      },
+      {
+        "ext": "hxx",
+        "name": "C++ fejléc",
+        "role": "Editor"
+      },
+      {
+        "ext": "cs",
+        "name": "C# forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "java",
+        "name": "Java forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "kts",
+        "name": "Kotlin szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "go",
+        "name": "Go forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "rs",
+        "name": "Rust forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "rb",
+        "name": "Ruby forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "php",
+        "name": "PHP forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "swift",
+        "name": "Swift forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "lua",
+        "name": "Lua forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "pl",
+        "name": "Perl forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "r",
+        "name": "R forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "scala",
+        "name": "Scala forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "dart",
+        "name": "Dart forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "m",
+        "name": "Objective-C forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "mm",
+        "name": "Objective-C++ forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "hs",
+        "name": "Haskell forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "ml",
+        "name": "OCaml forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "fs",
+        "name": "F# forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "ex",
+        "name": "Elixir forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "exs",
+        "name": "Elixir szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "erl",
+        "name": "Erlang forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "clj",
+        "name": "Clojure forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "cljs",
+        "name": "ClojureScript",
+        "role": "Editor"
+      },
+      {
+        "ext": "edn",
+        "name": "EDN adat",
+        "role": "Editor"
+      },
+      {
+        "ext": "zig",
+        "name": "Zig forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "nim",
+        "name": "Nim forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "v",
+        "name": "V forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "sol",
+        "name": "Solidity forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "asm",
+        "name": "Assembly forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "s",
+        "name": "Assembly forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "f90",
+        "name": "Fortran forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "cob",
+        "name": "COBOL forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "pas",
+        "name": "Pascal forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "groovy",
+        "name": "Groovy forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "hx",
+        "name": "Haxe forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "cr",
+        "name": "Crystal forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "jl",
+        "name": "Julia forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "tcl",
+        "name": "Tcl szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "awk",
+        "name": "Awk szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "rkt",
+        "name": "Racket forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "scm",
+        "name": "Scheme forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "lisp",
+        "name": "Lisp forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "el",
+        "name": "Emacs Lisp",
+        "role": "Editor"
+      },
+      {
+        "ext": "jsx",
+        "name": "JSX forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "tsx",
+        "name": "TSX forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "ts",
+        "name": "TypeScript forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "vue",
+        "name": "Vue komponens",
+        "role": "Editor"
+      },
+      {
+        "ext": "svelte",
+        "name": "Svelte komponens",
+        "role": "Editor"
+      },
+      {
+        "ext": "scss",
+        "name": "SCSS stílus",
+        "role": "Editor"
+      },
+      {
+        "ext": "less",
+        "name": "LESS stílus",
+        "role": "Editor"
+      },
+      {
+        "ext": "sql",
+        "name": "SQL szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "proto",
+        "name": "Protobuf séma",
+        "role": "Editor"
+      },
+      {
+        "ext": "graphql",
+        "name": "GraphQL séma",
+        "role": "Editor"
+      },
+      {
+        "ext": "gql",
+        "name": "GraphQL séma",
+        "role": "Editor"
+      },
+      {
+        "ext": "tex",
+        "name": "LaTeX forrás",
+        "role": "Editor"
+      },
+      {
+        "ext": "ini",
+        "name": "Beállítófájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "toml",
+        "name": "TOML konfiguráció",
+        "role": "Editor"
+      },
+      {
+        "ext": "conf",
+        "name": "Konfiguráció",
+        "role": "Editor"
+      },
+      {
+        "ext": "properties",
+        "name": "Tulajdonságok",
+        "role": "Editor"
+      },
+      {
+        "ext": "gradle",
+        "name": "Gradle szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "cmake",
+        "name": "CMake szkript",
+        "role": "Editor"
+      },
+      {
+        "ext": "log",
+        "name": "Naplófájl",
+        "role": "Editor"
+      },
+      {
+        "ext": "rst",
+        "name": "reStructuredText",
+        "role": "Editor"
+      },
+      {
+        "ext": "adoc",
+        "name": "AsciiDoc",
+        "role": "Editor"
+      },
+      {
+        "ext": "org",
+        "name": "Org dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "patch",
+        "name": "Javítás (patch)",
+        "role": "Editor"
+      },
+      {
+        "ext": "diff",
+        "name": "Különbség (diff)",
+        "role": "Editor"
+      },
+      {
+        "ext": "woff2",
+        "name": "WOFF2 webfont",
+        "role": "Viewer"
+      },
+      {
+        "ext": "woff",
+        "name": "WOFF webfont",
+        "role": "Viewer"
+      },
+      {
+        "ext": "ttf",
+        "name": "TrueType betűtípus",
+        "role": "Viewer"
+      },
+      {
+        "ext": "otf",
+        "name": "OpenType betűtípus",
+        "role": "Viewer"
+      },
+      {
+        "ext": "eot",
+        "name": "EOT betűtípus",
+        "role": "Viewer"
+      },
+      {
+        "ext": "dng",
+        "name": "RAW kép",
+        "role": "Viewer"
+      },
+      {
+        "ext": "cr2",
+        "name": "Canon RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "cr3",
+        "name": "Canon RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "nef",
+        "name": "Nikon RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "arw",
+        "name": "Sony RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "orf",
+        "name": "Olympus RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "rw2",
+        "name": "Panasonic RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "raf",
+        "name": "Fujifilm RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "pef",
+        "name": "Pentax RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "srw",
+        "name": "Samsung RAW",
+        "role": "Viewer"
+      },
+      {
+        "ext": "psd",
+        "name": "Photoshop dokumentum",
+        "role": "Viewer"
+      },
+      {
+        "ext": "ai",
+        "name": "Illustrator dokumentum",
+        "role": "Viewer"
+      },
+      {
+        "ext": "eps",
+        "name": "EPS vektor",
+        "role": "Viewer"
+      },
+      {
+        "ext": "xcf",
+        "name": "GIMP kép",
+        "role": "Viewer"
+      },
+      {
+        "ext": "sketch",
+        "name": "Sketch dokumentum",
+        "role": "Viewer"
+      },
+      {
+        "ext": "fig",
+        "name": "Figma fájl",
+        "role": "Viewer"
+      },
+      {
+        "ext": "treedocs",
+        "name": "TreeDocs dokumentum",
+        "role": "Editor"
+      },
+      {
+        "ext": "treeslides",
+        "name": "TreeSlides diasor",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TreeAI-Setup-${version}.${ext}",
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TreeAI",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "language": "1040",
+      "installerLanguages": [
+        "hu_HU"
+      ],
+      "multiLanguageInstaller": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png"
+    },
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/pdf-to-img/**",
+      "node_modules/pdfjs-dist/**",
+      "node_modules/@napi-rs/**",
+      "node_modules/@modelcontextprotocol/**",
+      "node_modules/7z-wasm/**",
+      "node_modules/heic-convert/**"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "Noel-Mtf",
+      "repo": "treeai",
+      "releaseType": "release",
+      "channel": "latest"
+    }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "7z-wasm": "^1.2.0",
+    "adm-zip": "^0.7.2",
+    "electron-updater": "^6.8.11",
+    "heic-convert": "^2.1.0",
+    "mammoth": "^1.13.1",
+    "pdf-lib": "^1.17.1",
+    "pdf-to-img": "^7.0.2",
+    "pptxgenjs": "^4.0.1",
+    "tesseract.js": "^7.0.0",
+    "word-extractor": "^1.0.4",
+    "xlsx": "^0.18.5"
+  }
+}

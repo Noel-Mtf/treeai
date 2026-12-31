@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TreeAI</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <img src="icons/icon48.png" alt="" class="logo">
+    <div class="titles">
+      <div class="title">TreeAI</div>
+      <div class="sub">Oldal vagy kijelölés küldése a chatbe</div>
+    </div>
+  </header>
+
+  <div id="status" class="status checking"><span class="dot"></span><span id="statusText">Ellenőrzés…</span></div>
+
+  <div class="actions">
+    <button id="sendPage" class="btn primary" type="button">
+      <span class="ico">&#128196;</span>
+      <span><b>Oldal küldése</b><small>A megnyitott lap címe és szövege</small></span>
+    </button>
+    <button id="sendSelection" class="btn" type="button">
+      <span class="ico">&#9998;</span>
+      <span><b>Kijelölés küldése</b><small>A kijelölt szöveg az oldalról</small></span>
+    </button>
+  </div>
+
+  <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+  <details id="settingsBox" class="settings">
+    <summary>Beállítások (port és token)</summary>
+    <div class="row">
+      <label for="port">Port</label>
+      <input id="port" type="number" min="1024" max="65535" step="1" inputmode="numeric" autocomplete="off">
+    </div>
+    <div class="row">
+      <label for="token">Token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Beállítások › Bővítmény">
+    </div>
+    <div class="row inline">
+      <label class="check"><input id="showToken" type="checkbox"> Mutatás</label>
+      <button id="save" class="btn small" type="button">Mentés</button>
+    </div>
+    <p class="hint">A tokent a TreeAI-ban a <b>Beállítások › Bővítmény</b> nézetben találod („Token másolása”). A port alapértelmezett értéke 47820.</p>
+  </details>
+
+  <footer class="foot">Gyorsbillentyű: Alt+Shift+1 (oldal), Alt+Shift+2 (kijelölés) · Jobb klikk az oldalon is működik.</footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
