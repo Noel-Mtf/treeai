@@ -241,7 +241,7 @@ function lastCall(re) { for (let i = calls.length - 1; i >= 0; i--) { if (re.tes
     const rf = await apps.iosRefresh(app.id);
     ok('iosRefresh: az állapot kész lett', rf.ok === true && rf.status === 'finished' && rf.build.status === 'finished' && /kész/.test(rf.message), rf.message);
     const idl = await apps.iosDownload(app.id);
-    ok('iosDownload: a .ipa a projekt ios/build mappájában', idl.ok === true && fs.existsSync(idl.path) && /ios\/build\//.test(idl.path) && idl.size === 4096, idl.message);
+    ok('iosDownload: a .ipa a projekt ios/build mappájában', idl.ok === true && fs.existsSync(idl.path) && path.resolve(path.dirname(idl.path)) === path.resolve(app.dir, 'ios', 'build') && idl.size === 4096, idl.message);
     const a2 = apps.getApp(app.id);
     ok('a letöltött fájl a rekordba került (artifact, artifactPath)', a2.builds.ios.artifactPath === idl.path && a2.builds.ios.status === 'finished' && a2.artifacts.ios.artifactPath === idl.path);
     const xt = await apps.iosXtool(app.id);
