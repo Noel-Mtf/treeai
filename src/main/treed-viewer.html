@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>{{TITLE}} – TreeD</title>
+<style>
+  :root { --acc: {{ACCENT}}; --acc2: {{ACCENT2}}; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f1a; color: #eaf1ff;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+  .bar { position: fixed; z-index: 5; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 16px); }
+  #top { top: 10px; left: 10px; right: 10px; justify-content: space-between; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  .title { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px;
+    background: rgba(10, 16, 30, .62); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); max-width: 52vw; }
+  .title .em { font-size: 18px; line-height: 1; }
+  .title .nm { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title .tp { font-size: 11px; color: #b9c8e6; white-space: nowrap; }
+  #tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  button.tb { appearance: none; border: 1px solid rgba(255,255,255,.16); background: rgba(10, 16, 30, .62); color: #eaf1ff;
+    border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(10px);
+    display: inline-flex; align-items: center; gap: 5px; line-height: 1; white-space: nowrap; }
+  button.tb:hover { background: rgba(34, 48, 80, .82); }
+  button.tb.on { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: #07101f; border-color: transparent; }
+  button.tb:active { transform: scale(.96); }
+  button.tb[disabled] { opacity: .55; cursor: default; }
+  #hud { position: fixed; z-index: 4; top: 58px; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 7px 14px;
+    border-radius: 12px; background: rgba(8, 14, 28, .66); border: 1px solid rgba(255,255,255,.12); font-size: 13px; font-weight: 600;
+    text-align: center; display: none; backdrop-filter: blur(8px); white-space: pre-wrap; }
+  #hint { position: fixed; z-index: 4; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 11.5px; color: #9fb1d4;
+    background: rgba(8, 14, 28, .5); padding: 5px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+  #toast { position: fixed; z-index: 9; left: 50%; bottom: 46px; transform: translateX(-50%) translateY(10px); opacity: 0;
+    background: rgba(8, 14, 28, .9); border: 1px solid rgba(255,255,255,.16); padding: 8px 14px; border-radius: 12px; font-size: 13px;
+    transition: opacity .2s, transform .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #err { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  #err .box { max-width: 460px; background: rgba(20, 12, 16, .9); border: 1px solid #7a2a35; border-radius: 16px; padding: 18px 20px; }
+  #err h2 { margin: 0 0 8px; font-size: 16px; }
+  #err pre { margin: 8px 0 0; font-size: 11.5px; color: #ffc7d0; white-space: pre-wrap; word-break: break-word; text-align: left; max-height: 40vh; overflow: auto; }
+  @media (max-width: 640px) {
+    #hint { display: none; }
+    #top { top: 8px; left: 8px; right: 8px; gap: 6px; }
+    .title { padding: 5px 10px 5px 7px; max-width: 46vw; }
+    .title .nm { font-size: 13px; }
+    .title .tp { display: none; }
+    button.tb { padding: 8px 9px; font-size: 11.5px; }
+    #hud { top: 92px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="top" class="bar">
+  <div class="title"><span class="em">{{EMOJI}}</span><span class="nm">{{TITLE}}</span><span class="tp">{{TYPE_LABEL}}</span></div>
+  <div id="tools">
+    <button class="tb" id="bRot" title="Automatikus forgás be/ki">⟳ Forgás</button>
+    <button class="tb" id="bWire" title="Drótvázas nézet">◈ Drót</button>
+    <button class="tb" id="bView" title="Következő nézet (elöl, oldal, hátul, tető, izometrikus)">◱ Nézet</button>
+    <button class="tb" id="bReset" title="Vissza a kiinduló nézetbe">⌖ Közép</button>
+    <button class="tb" id="bPng" title="PNG kép mentése">⬇ PNG</button>
+    <button class="tb" id="bVid" title="5 másodperces videó mentése forgatással">● Videó</button>
+  </div>
+</div>
+<div id="hud"></div>
+<div id="hint">Húzd: forgatás · kerék / két ujj: nagyítás · jobb gomb / két ujj húzása: mozgatás · dupla koppintás: közép</div>
+<div id="toast"></div>
+<div id="err"><div class="box"><h2>Nem sikerült megjeleníteni a 3D modellt</h2><div id="errMsg"></div><pre id="errDet"></pre></div></div>
+
+<script src="three.min.js"></script>
+<script src="treed-runtime.js"></script>
+<script>
+/* A scene.js a TreeD globálra hivatkozik (TreeD.scene(...)): a runtime példányát még előtte kell
+   létrehozni, különben a scene.js „TreeD is not defined” hibával elhasal. Ugyanez a példány fut
+   tovább a néző saját kódjában (lásd lent: var TD = window.TreeD). */
+if (window.THREE && window.TreeDRuntime && !window.TreeD) window.TreeD = window.TreeDRuntime.create(window.THREE);
+</script>
+<script src="scene.js"></script>
+<script>
+(function () {
+  'use strict';
+  var META = { type: '{{TYPE}}', title: {{TITLE_JSON}}, emoji: '{{EMOJI}}' };
+  var toastT = 0;
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) {
+    var el = $('toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function fail(msg, detail) {
+    $('err').style.display = 'flex'; $('errMsg').textContent = msg || ''; $('errDet').textContent = detail || '';
+    if (window.__treed) { window.__treed.error = String(msg || 'hiba') + (detail ? ' ' + detail : ''); }
+  }
+  var hook = { ready: false, error: '', type: META.type, title: META.title, parts: [], triangles: 0, meshes: 0, size: [0, 0, 0], bbox: null, hud: '',
+    rotateBy: null, zoomBy: null, setView: null, snapshot: null, pick: null, renderer: null };
+  window.__treed = hook;
+
+  if (!window.THREE) { fail('A Three.js nem töltődött be (three.min.js).'); return; }
+  if (!window.TreeDRuntime) { fail('A TreeD runtime nem töltődött be (treed-runtime.js).'); return; }
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  } catch (e) { fail('A böngésző WebGL-je nem indult el. Ellenőrizd, hogy a grafikus kártya illesztőprogramja naprakész, és a rendszer beállításaiban be van kapcsolva a hardveres gyorsítás.', String(e && e.message || e)); return; }
+  hook.renderer = renderer;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+  if (THREE.ACESFilmicToneMapping !== undefined) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+  $('stage').appendChild(renderer.domElement);
+  renderer.domElement.setAttribute('tabindex', '0');
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / Math.max(1, window.innerHeight), 0.01, 5000);
+
+  /* ---- TreeD: a modell felépítése ---- */
+  var TD = window.TreeD || TreeDRuntime.create(THREE);
+  var group = null;
+  try { group = TD.build(); } catch (e) { fail('A modell kódja hibás.', String(e && e.stack || e)); return; }
+  scene.add(group);
+  var st = TD.state.stage || {};
+
+  /* ---- környezet (eljárásos színátmenet + PMREM) és világítás ---- */
+  var ENVS = {
+    studio: { top: '#1d2a44', mid: '#101828', bot: '#070b14', sky: '#cfe0ff', ground: '#2a3142', sun: '#ffffff', sunI: 1.35, amb: 0.85, sunPos: [5, 9, 6] },
+    night: { top: '#0b1230', mid: '#1a1246', bot: '#05060f', sky: '#8fa8ff', ground: '#1a1a2e', sun: '#cfe0ff', sunI: 1.05, amb: 0.7, sunPos: [4, 8, 5] },
+    sunset: { top: '#ff9a6b', mid: '#b04a7a', bot: '#2a1244', sky: '#ffd2b0', ground: '#3a2340', sun: '#ffb36b', sunI: 1.5, amb: 0.8, sunPos: [6, 4, 4] },
+    forest: { top: '#2a6a4f', mid: '#1a3d33', bot: '#0a1a16', sky: '#d9f5e0', ground: '#22352a', sun: '#fff2c4', sunI: 1.3, amb: 0.85, sunPos: [4, 9, 5] },
+    dawn: { top: '#f6c7d8', mid: '#7f8bd6', bot: '#1c2348', sky: '#ffe6f0', ground: '#3a3f66', sun: '#fff0d0', sunI: 1.3, amb: 0.9, sunPos: [5, 6, 6] },
+    white: { top: '#ffffff', mid: '#eef2f8', bot: '#cdd6e4', sky: '#ffffff', ground: '#c8cfdb', sun: '#ffffff', sunI: 1.15, amb: 1.0, sunPos: [5, 9, 6] }
+  };
+  var envKey = (typeof st.env === 'string' && ENVS[st.env]) ? st.env : (st.env === 'white' ? 'white' : 'studio');
+  var E = ENVS[envKey];
+  function envTexture(preset) {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, preset.top); gr.addColorStop(0.5, preset.mid); gr.addColorStop(1, preset.bot);
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+    var rg = g.createRadialGradient(760, 110, 10, 760, 110, 220);
+    rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(0.25, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 1024, 512);
+    var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping;
+    if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  var envTex = envTexture(E);
+  scene.background = envTex;
+  try {
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    scene.environment = pmrem.fromEquirectangular(envTex).texture;
+    pmrem.dispose();
+  } catch (e) { /* környezeti térkép nélkül is működik */ }
+  if (typeof st.bg === 'string' && /^#[0-9a-f]{3,8}$/i.test(st.bg)) scene.background = new THREE.Color(st.bg);
+
+  var hemi = new THREE.HemisphereLight(new THREE.Color(E.sky), new THREE.Color(E.ground), Number(st.ambient) || E.amb);
+  scene.add(hemi);
+  var sun = new THREE.DirectionalLight(new THREE.Color(E.sun), Number(st.sun) || E.sunI);
+  var sp = Array.isArray(E.sunPos) ? E.sunPos : [5, 9, 6];
+  sun.position.set(sp[0], sp[1], sp[2]);
+  sun.castShadow = true;
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xbcd2ff, 0.35);
+  fill.position.set(-6, 4, -5);
+  scene.add(fill);
+
+  /* ---- befoglaló doboz, kamera, talaj ---- */
+  var box = new THREE.Box3().setFromObject(group);
+  if (!isFinite(box.min.x) || box.isEmpty()) box.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+  var center = box.getCenter(new THREE.Vector3());
+  var size = box.getSize(new THREE.Vector3());
+  var radius = Math.max(0.25, size.length() / 2);
+  hook.bbox = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] };
+  hook.size = [size.x, size.y, size.z];
+
+  var wantGround = (st.ground !== undefined) ? !!st.ground : (META.type !== 'web');
+  if (wantGround) {
+    var gm = new THREE.Mesh(new THREE.CircleGeometry(radius * 8, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(E.ground), roughness: 0.95, metalness: 0 }));
+    gm.rotation.x = -Math.PI / 2; gm.position.y = box.min.y - radius * 0.002; gm.receiveShadow = true; gm.name = '__ground';
+    gm.userData.tdGround = true;
+    scene.add(gm);
+    // a talaj nem része a modellnek (exportnál sem számít)
+    hook.ground = gm;
+  }
+
+  var dShadow = radius * 3.2;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -dShadow; sun.shadow.camera.right = dShadow; sun.shadow.camera.top = dShadow; sun.shadow.camera.bottom = -dShadow;
+  sun.shadow.camera.near = 0.1; sun.shadow.camera.far = radius * 30;
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = radius * 0.012;
+  sun.position.set(center.x + sp[0] * radius, center.y + sp[1] * radius, center.z + sp[2] * radius);
+  sun.target.position.copy(center); scene.add(sun.target);
+
+  /* ---- pálya (orbit) vezérlés ---- */
+  var HOME = { theta: 0.62, phi: 1.16, radius: radius / Math.sin((45 / 2) * Math.PI / 180) * 1.02 };
+  var orbit = { theta: HOME.theta, phi: HOME.phi, radius: HOME.radius, target: center.clone() };
+  var minR = radius * 0.35; var maxR = radius * 14;
+  var autoRotate = (META.type !== 'web'); var wire = false; var lastInteract = 0;
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function applyCamera() {
+    orbit.phi = clamp(orbit.phi, 0.04, Math.PI - 0.04);
+    orbit.radius = clamp(orbit.radius, minR, maxR);
+    var sinPhi = Math.sin(orbit.phi);
+    camera.position.set(
+      orbit.target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+      orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+      orbit.target.z + orbit.radius * sinPhi * Math.cos(orbit.theta)
+    );
+    camera.lookAt(orbit.target);
+  }
+  applyCamera();
+
+  var pointers = new Map();
+  var drag = null; var moved = 0; var pinchDist = 0;
+  var el = renderer.domElement;
+  el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  el.addEventListener('pointerdown', function (e) {
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) { drag = { x: e.clientX, y: e.clientY, mode: (e.button === 2 || e.button === 1 || e.shiftKey) ? 'pan' : 'rot' }; moved = 0; }
+    else if (pointers.size === 2) { var p = Array.from(pointers.values()); pinchDist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); drag = { mode: 'pinch', mid: { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 } }; }
+    lastInteract = performance.now();
+    el.focus();
+  });
+  function panBy(dx, dy) {
+    var k = orbit.radius * 0.0016;
+    var right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+    var up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    orbit.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+  }
+  el.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    var prev = pointers.get(e.pointerId);
+    var dx = e.clientX - prev.x; var dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (pointers.size >= 2) {
+      var p = Array.from(pointers.values()); var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      if (pinchDist > 0 && d > 0) orbit.radius *= pinchDist / d;
+      pinchDist = d;
+      var mid = { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 };
+      if (drag && drag.mode === 'pinch') panBy(mid.x - drag.mid.x, mid.y - drag.mid.y);
+      drag = { mode: 'pinch', mid: mid };
+      lastInteract = performance.now();
+      return;
+    }
+    if (!drag) return;
+    if (drag.mode === 'pan') panBy(dx, dy);
+    else { orbit.theta -= dx * 0.0085; orbit.phi -= dy * 0.0085; }
+    lastInteract = performance.now();
+  });
+  function endPointer(e, cancelled) {
+    var wasSingle = pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (pointers.size === 0) {
+      var tap = wasSingle && !cancelled && moved < 7 && drag && drag.mode === 'rot';
+      drag = null;
+      if (tap) doPick(e);
+    }
+  }
+  el.addEventListener('pointerup', function (e) { endPointer(e, false); });
+  el.addEventListener('pointercancel', function (e) { endPointer(e, true); });
+  el.addEventListener('wheel', function (e) { e.preventDefault(); orbit.radius *= Math.exp(clamp(e.deltaY, -240, 240) * 0.0013); lastInteract = performance.now(); }, { passive: false });
+  el.addEventListener('dblclick', function () { resetView(); });
+
+  var VIEWS = [
+    { name: 'Elöl', theta: 0, phi: 1.42 }, { name: 'Oldal', theta: Math.PI / 2, phi: 1.35 }, { name: 'Hátul', theta: Math.PI, phi: 1.35 },
+    { name: 'Tető', theta: 0.001, phi: 0.28 }, { name: 'Izometrikus', theta: 0.62, phi: 1.16 }
+  ];
+  var viewIdx = VIEWS.length - 1;
+  function resetView() { orbit.theta = HOME.theta; orbit.phi = HOME.phi; orbit.radius = HOME.radius; orbit.target.copy(center); viewIdx = VIEWS.length - 1; }
+  $('bView').addEventListener('click', function () {
+    viewIdx = (viewIdx + 1) % VIEWS.length; var v = VIEWS[viewIdx];
+    orbit.theta = v.theta; orbit.phi = v.phi; orbit.target.copy(center); toast(v.name + ' nézet');
+  });
+  $('bReset').addEventListener('click', function () { resetView(); toast('Kiinduló nézet'); });
+  $('bRot').addEventListener('click', function () { autoRotate = !autoRotate; $('bRot').classList.toggle('on', autoRotate); });
+  $('bRot').classList.toggle('on', autoRotate);
+  $('bWire').addEventListener('click', function () {
+    wire = !wire; $('bWire').classList.toggle('on', wire);
+    group.traverse(function (o) { if (o.isMesh && o.material) { var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function (m) { m.wireframe = wire; m.needsUpdate = true; }); } });
+  });
+
+  /* ---- PNG és videó mentése ---- */
+  function fileName(ext) {
+    var s = String(META.title || 'treed').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'treed';
+    return s + '.' + ext;
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { try { a.remove(); } catch (_) {} URL.revokeObjectURL(url); }, 1500);
+  }
+  function snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); }
+  hook.snapshot = snapshot;
+  $('bPng').addEventListener('click', function () {
+    try {
+      renderer.render(scene, camera);
+      renderer.domElement.toBlob(function (blob) {
+        if (!blob) { toast('Nem sikerült a kép mentése.'); return; }
+        download(blob, fileName('png')); toast('PNG mentve: ' + fileName('png'));
+      }, 'image/png');
+    } catch (e) { toast('Nem sikerült a kép mentése.'); }
+  });
+  var rec = null;
+  $('bVid').addEventListener('click', function () {
+    if (rec && rec.state === 'recording') { try { rec.stop(); } catch (_) {} return; }
+    if (!window.MediaRecorder || !renderer.domElement.captureStream) { toast('A böngésző nem támogatja a videó mentését.'); return; }
+    try {
+      var stream = renderer.domElement.captureStream(30);
+      var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(function (m) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); }) || '';
+      var chunks = [];
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : undefined);
+      var wasAuto = autoRotate; autoRotate = true; $('bRot').classList.add('on'); $('bVid').classList.add('on'); $('bVid').textContent = '■ Állítsd le';
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = function () {
+        try {
+          var type = rec.mimeType || mime || 'video/webm';
+          var ext = /mp4/.test(type) ? 'mp4' : 'webm';
+          download(new Blob(chunks, { type: type }), fileName(ext));
+          toast('Videó mentve (' + ext.toUpperCase() + ', ' + fileName(ext) + ')');
+        } catch (e) { toast('Nem sikerült a videó mentése.'); }
+        autoRotate = wasAuto; $('bRot').classList.toggle('on', wasAuto); $('bVid').classList.remove('on'); $('bVid').textContent = '● Videó';
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+      };
+      rec.start();
+      toast('Felvétel indul – a modell forog…');
+      setTimeout(function () { if (rec && rec.state === 'recording') rec.stop(); }, 5000);
+    } catch (e) { toast('Nem sikerült a videó mentése.'); }
+  });
+
+  /* ---- modell-választás (a 3D Web játékokhoz) ---- */
+  var raycaster = new THREE.Raycaster();
+  var ctx = { scene: scene, camera: camera, renderer: renderer, group: group, THREE: THREE, TD: TD, controls: orbit, setHud: function (t) { TD.setHud(t); }, size: size, center: center, radius: radius };
+  function doPick(e) {
+    if (!TD.hooks.pick.length) return;
+    var r = el.getBoundingClientRect();
+    var ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    var hits = raycaster.intersectObjects(group.children, true).filter(function (h) { return h.object && !h.object.userData.tdGround; });
+    var hit = hits.length ? { object: hits[0].object, name: hits[0].object.name || '', point: hits[0].point, distance: hits[0].distance, event: e } : null;
+    hook.pick = hit ? { name: hit.name } : null;
+    TD.hooks.pick.forEach(function (cb) { try { cb(hit, ctx); } catch (err) { /* ignore */ } });
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!TD.hooks.key.length) return;
+    var k = e.key; TD.hooks.key.forEach(function (cb) { try { cb(k, ctx, e); } catch (err) { /* ignore */ } });
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(k) >= 0) e.preventDefault();
+  });
+
+  /* ---- HUD és a fő ciklus ---- */
+  var hudEl = $('hud'); var lastHud = '';
+  function syncHud() {
+    var h = TD.hud();
+    if (h !== lastHud) { lastHud = h; hook.hud = h; if (h) { hudEl.textContent = h; hudEl.style.display = 'block'; } else hudEl.style.display = 'none'; }
+  }
+  var t0 = performance.now(); var last = t0; var frames = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+    var t = (now - t0) / 1000;
+    if (autoRotate && pointers.size === 0) orbit.theta += dt * 0.28;
+    applyCamera();
+    syncHud();
+    if (TD.hooks.frame.length) TD.hooks.frame.forEach(function (cb) { try { cb(ctx, t, dt); } catch (err) { /* ignore */ } });
+    renderer.render(scene, camera);
+    frames++;
+    if (!hook.ready && frames >= 1) hook.ready = true;
+  }
+  requestAnimationFrame(frame);
+
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight); camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+  });
+
+  hook.rotateBy = function (dx, dy) { orbit.theta -= (Number(dx) || 0) * 0.0085; orbit.phi -= (Number(dy) || 0) * 0.0085; };
+  hook.zoomBy = function (f) { orbit.radius *= (Number(f) || 1); };
+  hook.setView = function (theta, phi, r) { if (theta != null) orbit.theta = Number(theta); if (phi != null) orbit.phi = Number(phi); if (r != null) orbit.radius = Number(r); };
+  hook.orbit = function () { return { theta: orbit.theta, phi: orbit.phi, radius: orbit.radius, target: [orbit.target.x, orbit.target.y, orbit.target.z] }; };
+  hook.parts = TD.parts.map(function (p) { return { kind: p.kind, name: p.name, dims: p.dims, mat: p.mat }; });
+  hook.triangles = TD.state.stats.triangles; hook.meshes = TD.state.stats.meshes;
+  hook.stage = st;
+  hook.clickAt = function (x, y) { doPick({ clientX: x, clientY: y }); };
+})();
+</script>
+</body>
+</html>

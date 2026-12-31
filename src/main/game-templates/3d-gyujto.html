@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#070a18;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf2ff;user-select:none;touch-action:none}
+  #wrap{position:fixed;inset:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none;font-weight:700;z-index:3}
+  .hud-box{background:rgba(8,14,34,.55);border:1px solid rgba(140,180,255,.25);border-radius:14px;padding:7px 12px;backdrop-filter:blur(6px);font-size:14px;line-height:1.25;display:inline-block;margin-right:8px}
+  .hud-box b{font-size:19px;color:#b28bff;text-shadow:0 0 12px rgba(170,130,255,.7)}
+  .hud-right{display:flex;gap:8px;pointer-events:auto}
+  .hud-btn{width:42px;height:42px;border-radius:12px;border:1px solid rgba(140,180,255,.3);background:rgba(8,14,34,.6);color:#dff3ff;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .hud-btn:active{transform:scale(.94)}
+  #hearts{display:inline-flex;gap:5px;margin-left:8px;vertical-align:middle}
+  .heart{width:15px;height:15px;background:#ff4d6d;clip-path:polygon(50% 100%,0 38%,10% 12%,30% 6%,50% 24%,70% 6%,90% 12%,100% 38%);filter:drop-shadow(0 0 6px rgba(255,80,110,.8))}
+  .heart.off{background:#3a4258;filter:none}
+  .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,rgba(60,40,140,.72),rgba(4,6,18,.93));backdrop-filter:blur(3px);transition:opacity .25s;z-index:6}
+  .ov.hide{opacity:0;pointer-events:none}
+  .ov h1{margin:0;font-size:clamp(28px,7vw,46px);background:linear-gradient(90deg,#7ff0ff,#b28bff,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(140,140,255,.55))}
+  .ov p{margin:0;max-width:470px;color:#c0cbea;font-size:15px;line-height:1.45}
+  .ov .big{font-size:40px;font-weight:800;color:#ffd166;text-shadow:0 0 18px rgba(255,190,80,.6)}
+  .btn{border:0;border-radius:999px;padding:14px 34px;font-size:17px;font-weight:800;color:#0a0a22;background:linear-gradient(135deg,#b28bff,#7ff0ff);box-shadow:0 8px 30px rgba(140,130,255,.45);cursor:pointer}
+  .btn:active{transform:scale(.96)}
+  .keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;color:#a9b6dd;font-size:13px}
+  .key{border:1px solid rgba(160,170,255,.3);border-radius:8px;padding:4px 9px;background:rgba(22,26,60,.6)}
+  #stick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(160,200,255,.4);background:rgba(20,30,70,.25);pointer-events:none;z-index:2;display:none}
+  #knob{position:absolute;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#dff6ff,#7ff0ff 60%,#3a7bff);box-shadow:0 0 18px rgba(120,200,255,.7);pointer-events:none;z-index:2;display:none}
+  #tip{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:13px;color:#93a4d0;background:rgba(8,12,30,.5);padding:6px 14px;border-radius:999px;pointer-events:none;z-index:2}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div>
+      <span class="hud-box">Pont <b id="score">0</b></span><span class="hud-box">Szint <b id="level">1</b></span><span class="hud-box">Kristály <b id="crys" style="color:#7ff0ff">0/6</b></span>
+      <div style="margin-top:8px"><span id="hearts"></span></div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnSound" title="Hang">🔊</button>
+      <button class="hud-btn" id="btnPause" title="Szünet">⏸</button>
+    </div>
+  </div>
+  <div id="stick"></div><div id="knob"></div>
+  <div id="tip">Húzd az ujjadat / a WASD-et: gurulj a kristályokért</div>
+  <div class="ov" id="ovStart">
+    <h1>{{TITLE}}</h1>
+    <p>Gurulj be a neonarénába, és szedd össze az összes lebegő kristályt! A piros forgó rudak és a vándorló gömbök sebeznek – kerüld ki őket. Minden szinten több kristály, több akadály és nagyobb sebesség vár.</p>
+    <button class="btn" id="btnStart">Játék indítása</button>
+    <div class="keys"><span class="key">W A S D / nyilak</span><span class="key">Érintés: joystick</span><span class="key">P: szünet</span></div>
+  </div>
+  <div class="ov hide" id="ovLevel">
+    <h1>Szint teljesítve!</h1>
+    <div class="big" id="lvScore">0</div>
+    <p id="lvMsg"></p>
+    <button class="btn" id="btnNext">Következő szint</button>
+  </div>
+  <div class="ov hide" id="ovOver">
+    <h1>Játék vége</h1>
+    <div class="big" id="finalScore">0</div>
+    <p id="overMsg"></p>
+    <button class="btn" id="btnAgain">Újra az elejéről</button>
+  </div>
+  <div class="ov hide" id="ovPause">
+    <h1>Szünet</h1>
+    <p>A játék áll.</p>
+    <button class="btn" id="btnResume">Folytatás</button>
+  </div>
+</div>
+<script src="three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var TITLE = '{{TITLE}}';
+  var cvs = document.getElementById('c');
+  if (!window.THREE) { document.getElementById('ovStart').innerHTML = '<h1>Hiba</h1><p>A 3D motor (three.min.js) nem érhető el.</p>'; return; }
+  var THREE = window.THREE;
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('ta-3dgyujto-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('ta-3dgyujto-' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var best = Number(store.get('best', 0)) || 0;
+  var muted = !!store.get('muted', false);
+
+  /* ---------- hang ---------- */
+  var AC = null;
+  function ac() { if (AC) return AC; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } return AC; }
+  function resumeAudio() { try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) {} }
+  function tone(f1, f2, dur, type, vol) {
+    var a = ac(); if (!a || muted) return; var t = a.currentTime; var o = a.createOscillator(); var g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dur, vol, cut) {
+    var a = ac(); if (!a || muted) return; var n = Math.floor(a.sampleRate * dur); var b = a.createBuffer(1, n, a.sampleRate); var d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.8);
+    var s = a.createBufferSource(); s.buffer = b; var g = a.createGain(); g.gain.value = vol || 0.16;
+    var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(cut || 1600, a.currentTime); f.frequency.exponentialRampToValueAtTime(140, a.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+  }
+  function sfxCollect(n) { tone(880 + (n % 6) * 110, 1320 + (n % 6) * 110, 0.14, 'triangle', 0.1); setTimeout(function () { tone(1760, 1760, 0.12, 'sine', 0.06); }, 70); }
+  function sfxHit() { tone(200, 70, 0.3, 'sawtooth', 0.12); noise(0.25, 0.16, 900); }
+  function sfxLevel() { [523, 659, 784, 1046, 1319].forEach(function (f, i) { setTimeout(function () { tone(f, f * 1.01, 0.16, 'triangle', 0.09); }, i * 90); }); }
+  function sfxOver() { [392, 330, 262, 196].forEach(function (f, i) { setTimeout(function () { tone(f, f * 0.7, 0.32, 'sawtooth', 0.1); }, i * 150); }); }
+
+  /* ---------- renderelő ---------- */
+  var renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070a18);
+  scene.fog = new THREE.Fog(0x070a18, 26, 62);
+  var camera = new THREE.PerspectiveCamera(56, 1, 0.1, 200);
+  camera.position.set(0, 11, 15);
+  camera.lookAt(0, 1, 0);
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize); resize();
+
+  var ARENA = 17.5;
+  /* fények */
+  var hemi = new THREE.HemisphereLight(0x9fc0ff, 0x221a44, 0.7); scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xfff0d8, 1.15);
+  sun.position.set(10, 18, 8); sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024; sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.left = -22; sun.shadow.camera.right = 22; sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 60; sun.shadow.bias = -0.0008;
+  scene.add(sun);
+  var rim = new THREE.PointLight(0xff5c9a, 0.9, 40); rim.position.set(-12, 7, -10); scene.add(rim);
+  var rim2 = new THREE.PointLight(0x5cffe0, 0.8, 40); rim2.position.set(12, 6, 10); scene.add(rim2);
+
+  /* talaj */
+  var ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 2, 64), new THREE.MeshStandardMaterial({ color: 0x141c3e, roughness: 0.82, metalness: 0.25 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  var grid = new THREE.GridHelper(ARENA * 2, 24, 0x4a7bff, 0x22346e); grid.position.y = 0.02; grid.material.opacity = 0.55; grid.material.transparent = true; scene.add(grid);
+  /* aréna fala: gyűrű */
+  var ringMat = new THREE.MeshStandardMaterial({ color: 0x7ff0ff, emissive: 0x3aa8ff, emissiveIntensity: 1.1, roughness: 0.3 });
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(ARENA + 0.4, 0.22, 12, 96), ringMat);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.35; scene.add(ring);
+  var ring2 = new THREE.Mesh(new THREE.TorusGeometry(ARENA + 0.4, 0.1, 10, 96), new THREE.MeshStandardMaterial({ color: 0xb28bff, emissive: 0x8a5cff, emissiveIntensity: 1.4 }));
+  ring2.rotation.x = Math.PI / 2; ring2.position.y = 1.6; scene.add(ring2);
+  /* csillagok az égen */
+  (function () {
+    var n = 600, pos = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, r = 45 + Math.random() * 45, y = 6 + Math.random() * 60;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfd6ff, size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0.85, fog: false })));
+  })();
+
+  /* játékos golyó */
+  var playerGroup = new THREE.Group();
+  var ballMat = new THREE.MeshStandardMaterial({ color: 0x7ff0ff, emissive: 0x2aa8ff, emissiveIntensity: 0.75, roughness: 0.25, metalness: 0.35 });
+  var ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), ballMat);
+  ball.castShadow = true; playerGroup.add(ball);
+  var ringBall = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.06, 8, 32), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb28bff, emissiveIntensity: 1.4 }));
+  ringBall.rotation.x = Math.PI / 2.4; playerGroup.add(ringBall);
+  var playerLight = new THREE.PointLight(0x7ff0ff, 1.25, 11); playerLight.position.y = 0.6; playerGroup.add(playerLight);
+  scene.add(playerGroup);
+
+  /* kristály ragyogás textúra */
+  function glowTex() {
+    var c = document.createElement('canvas'); c.width = c.height = 64; var x = c.getContext('2d');
+    var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(190,150,255,.7)'); g.addColorStop(1, 'rgba(120,80,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  }
+  var GLOW = glowTex();
+
+  /* részecskék */
+  var PMAX = 320;
+  var pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3);
+  var pBase = new Float32Array(PMAX * 3), pVel = new Float32Array(PMAX * 3), pLife = new Float32Array(PMAX), pMaxL = new Float32Array(PMAX);
+  var pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  var pMat = new THREE.PointsMaterial({ size: 0.3, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+  var points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
+  var pNext = 0;
+  for (var pi = 0; pi < PMAX; pi++) { pPos[pi * 3 + 1] = -999; pLife[pi] = 0; }
+  function spawnP(x, y, z, vx, vy, vz, r, g, b, life) {
+    var i = pNext; pNext = (pNext + 1) % PMAX;
+    pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
+    pVel[i * 3] = vx; pVel[i * 3 + 1] = vy; pVel[i * 3 + 2] = vz;
+    pBase[i * 3] = r; pBase[i * 3 + 1] = g; pBase[i * 3 + 2] = b;
+    pCol[i * 3] = r; pCol[i * 3 + 1] = g; pCol[i * 3 + 2] = b;
+    pLife[i] = life; pMaxL[i] = life;
+  }
+  function burst3D(x, y, z, n, r, g, b, spd, life, up) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, e = Math.random() * Math.PI - Math.PI / 2, v = spd * (0.35 + Math.random() * 0.65);
+      spawnP(x, y, z, Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v + (up || 1.5), Math.sin(a) * Math.cos(e) * v, r, g, b, life * (0.6 + Math.random() * 0.5));
+    }
+  }
+  function updateP(dt) {
+    for (var i = 0; i < PMAX; i++) {
+      if (pLife[i] <= 0) continue;
+      pLife[i] -= dt;
+      if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; pCol[i * 3] = pCol[i * 3 + 1] = pCol[i * 3 + 2] = 0; continue; }
+      pVel[i * 3 + 1] -= 5.2 * dt;
+      pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+      if (pPos[i * 3 + 1] < 0.05) { pPos[i * 3 + 1] = 0.05; pVel[i * 3 + 1] *= -0.35; }
+      var k = Math.max(0, pLife[i] / pMaxL[i]);
+      pCol[i * 3] = pBase[i * 3] * k; pCol[i * 3 + 1] = pBase[i * 3 + 1] * k; pCol[i * 3 + 2] = pBase[i * 3 + 2] * k;
+    }
+    pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+  }
+
+  /* ---------- állapot ---------- */
+  var G = { state: 'menu', score: 0, level: 1, health: 3, crystals: [], total: 6, got: 0, hazards: [], wanderers: [], t: 0, levelT: 0, shake: 0, inv: 0, orbit: 0, moving: 0 };
+  var vel = new THREE.Vector3();
+  var input = { x: 0, z: 0 };
+  var keys = {};
+
+  function syncHud() {
+    document.getElementById('score').textContent = G.score;
+    document.getElementById('level').textContent = G.level;
+    document.getElementById('crys').textContent = G.got + '/' + G.total;
+    var h = ''; for (var i = 0; i < 3; i++) h += '<span class="heart' + (i < G.health ? '' : ' off') + '"></span>';
+    document.getElementById('hearts').innerHTML = h;
+  }
+  function show(id, on) { document.getElementById(id).classList[on ? 'remove' : 'add']('hide'); }
+
+  function clearLevel() {
+    G.crystals.forEach(function (c) { scene.remove(c.mesh); });
+    G.crystals = [];
+    G.hazards.forEach(function (h) { scene.remove(h.g); });
+    G.hazards = [];
+    G.wanderers.forEach(function (w) { scene.remove(w.mesh); });
+    G.wanderers = [];
+  }
+  function rndPos(minR, maxR) {
+    var a = Math.random() * 6.283, r = minR + Math.random() * (maxR - minR);
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+  }
+  function buildLevel(n) {
+    clearLevel();
+    G.level = n; G.levelT = 0;
+    var count = 5 + n; G.total = count; G.got = 0;
+    for (var i = 0; i < count; i++) {
+      var p = rndPos(4.5, ARENA - 2.2);
+      var mat = new THREE.MeshStandardMaterial({ color: 0xc9a8ff, emissive: 0x8a5cff, emissiveIntensity: 1.0, roughness: 0.2, metalness: 0.4 });
+      var mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), mat);
+      mesh.position.set(p.x, 1.25, p.z); mesh.castShadow = true;
+      var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xb28bff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.set(2.6, 2.6, 1); mesh.add(glow);
+      scene.add(mesh);
+      G.crystals.push({ mesh: mesh, x: p.x, z: p.z, ph: Math.random() * 6.28, got: false });
+    }
+    var bars = Math.max(0, n - 1);
+    for (var b = 0; b < bars; b++) {
+      var bp = rndPos(4, ARENA - 5);
+      var grp = new THREE.Group(); grp.position.set(bp.x, 0.95, bp.z);
+      var bm = new THREE.MeshStandardMaterial({ color: 0xff5c7a, emissive: 0xff2244, emissiveIntensity: 1.2, roughness: 0.35, metalness: 0.3 });
+      var len = 6 + Math.min(4, n * 0.4);
+      var bar1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.34, 0.34), bm); bar1.castShadow = true; grp.add(bar1);
+      var bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, len), bm); bar2.castShadow = true; grp.add(bar2);
+      var cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), bm); grp.add(cap);
+      scene.add(grp);
+      G.hazards.push({ g: grp, len: len, spd: (0.9 + Math.random() * 0.7) * (b % 2 ? -1 : 1) + (n * 0.08), ang: Math.random() * 6.28 });
+    }
+    var wn = Math.max(0, n - 2);
+    for (var w = 0; w < wn; w++) {
+      var wp = rndPos(6, ARENA - 4);
+      var wm = new THREE.MeshStandardMaterial({ color: 0xff8c42, emissive: 0xff5a1f, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.4 });
+      var mesh2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), wm);
+      mesh2.position.set(wp.x, 0.9, wp.z); mesh2.castShadow = true; scene.add(mesh2);
+      G.wanderers.push({ mesh: mesh2, vx: 0, vz: 0, spd: 1.5 + n * 0.25 });
+    }
+    syncHud();
+  }
+  function resetGame() {
+    G.score = 0; G.health = 3; G.t = 0; G.inv = 0; G.shake = 0; G.level = 0;
+    playerGroup.position.set(0, 0.62, 0); vel.set(0, 0, 0); input.x = 0; input.z = 0;
+    buildLevel(1);
+  }
+  function start() {
+    resumeAudio(); resetGame(); G.state = 'playing';
+    show('ovStart', false); show('ovOver', false); show('ovPause', false); show('ovLevel', false);
+    document.getElementById('tip').style.display = 'none';
+    sfxLevel();
+  }
+  function nextLevel() {
+    show('ovLevel', false); G.state = 'playing'; resumeAudio();
+    if (G.health < 3) G.health++;
+    buildLevel(G.level + 1);
+  }
+  function pause() { if (G.state !== 'playing') return; G.state = 'paused'; show('ovPause', true); }
+  function resume() { if (G.state !== 'paused') return; G.state = 'playing'; show('ovPause', false); resumeAudio(); }
+  function gameOver() {
+    G.state = 'over';
+    if (G.score > best) { best = G.score; store.set('best', best); }
+    document.getElementById('finalScore').textContent = G.score;
+    document.getElementById('overMsg').textContent = 'Rekord: ' + best + ' · Szint: ' + G.level + ' · Kristályok: ' + G.got + '/' + G.total;
+    show('ovOver', true); sfxOver();
+    if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+  }
+  function levelComplete() {
+    G.state = 'level';
+    var bonus = G.health * 100 + Math.floor(Math.max(0, 70 - G.levelT) * 6);
+    G.score += bonus;
+    if (G.score > best) { best = G.score; store.set('best', best); }
+    document.getElementById('lvScore').textContent = G.score;
+    document.getElementById('lvMsg').textContent = 'Bónusz: +' + bonus + ' pont · Rekord: ' + best + ' · Következő szint: ' + (G.level + 1);
+    show('ovLevel', true); sfxLevel();
+    burst3D(playerGroup.position.x, 1.4, playerGroup.position.z, 120, 1.0, 0.85, 0.4, 7, 1.6, 5);
+    syncHud();
+  }
+  function hit(fromX, fromZ) {
+    if (G.inv > 0 || G.state !== 'playing') return;
+    G.health--; G.inv = 1.5; G.shake = 0.6; sfxHit();
+    var p = playerGroup.position;
+    var dx = p.x - fromX, dz = p.z - fromZ, d = Math.hypot(dx, dz) || 1;
+    vel.x += dx / d * 9; vel.z += dz / d * 9;
+    burst3D(p.x, 0.9, p.z, 26, 1.0, 0.35, 0.45, 5, 0.7, 2);
+    if (navigator.vibrate) { try { navigator.vibrate(70); } catch (e) {} }
+    syncHud();
+    if (G.health <= 0) gameOver();
+  }
+
+  /* ---------- frissítés ---------- */
+  function update(dt) {
+    G.t += dt; G.levelT += dt;
+    if (G.inv > 0) G.inv -= dt;
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2);
+    var p = playerGroup.position;
+    // bemenet
+    var ix = input.x, iz = input.z;
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1;
+    var il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
+    var maxSp = 8.6 + G.level * 0.35, acc = 34;
+    vel.x += ix * acc * dt; vel.z += iz * acc * dt;
+    var damp = Math.pow(0.02, dt); vel.x *= damp; vel.z *= damp;
+    var sp = Math.hypot(vel.x, vel.z); if (sp > maxSp) { vel.x = vel.x / sp * maxSp; vel.z = vel.z / sp * maxSp; }
+    p.x += vel.x * dt; p.z += vel.z * dt;
+    var r = Math.hypot(p.x, p.z);
+    if (r > ARENA - 0.9) { var k = (ARENA - 0.9) / r; p.x *= k; p.z *= k; vel.multiplyScalar(0.55); }
+    p.y = 0.62 + Math.abs(Math.sin(G.t * 6)) * 0.03 * (sp > 1 ? 1 : 0);
+    // gurulás
+    ball.rotation.z -= vel.x / 0.62 * dt; ball.rotation.x += vel.z / 0.62 * dt;
+    ringBall.rotation.z += dt * 1.6; ringBall.rotation.y += dt * 0.9;
+    G.moving = sp;
+    // nyom részecske
+    if (sp > 2 && Math.random() < 0.6) spawnP(p.x, 0.12, p.z, -vel.x * 0.15 + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, -vel.z * 0.15 + (Math.random() - 0.5), 0.35, 0.75, 1.0, 0.5);
+    // kristályok
+    for (var i = 0; i < G.crystals.length; i++) {
+      var c = G.crystals[i]; if (c.got) continue;
+      c.mesh.rotation.y += dt * 1.8; c.mesh.position.y = 1.25 + Math.sin(G.t * 2.4 + c.ph) * 0.22;
+      var d = Math.hypot(c.x - p.x, c.z - p.z);
+      if (d < 1.35) {
+        c.got = true; c.mesh.visible = false; G.got++;
+        G.score += 100; sfxCollect(G.got);
+        burst3D(c.x, 1.3, c.z, 30, 0.72, 0.55, 1.0, 5.5, 0.9, 3);
+        burst3D(c.x, 1.3, c.z, 12, 1.0, 1.0, 1.0, 3.5, 0.7, 2);
+        syncHud();
+        if (G.got >= G.total) { levelComplete(); return; }
+      }
+    }
+    // forgó rudak
+    for (var h = 0; h < G.hazards.length; h++) {
+      var hz = G.hazards[h]; hz.ang += hz.spd * dt; hz.g.rotation.y = hz.ang;
+      var dx = p.x - hz.g.position.x, dz = p.z - hz.g.position.z;
+      var cs = Math.cos(-hz.ang), sn = Math.sin(-hz.ang);
+      var lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+      var half = hz.len / 2;
+      var nearX = Math.max(-half, Math.min(half, lx));
+      var distA = Math.hypot(lx - nearX, lz);
+      var nearZ = Math.max(-half, Math.min(half, lz));
+      var distB = Math.hypot(lx, lz - nearZ);
+      if (Math.min(distA, distB) < 0.95) { hit(hz.g.position.x, hz.g.position.z); if (G.state !== 'playing') return; }
+    }
+    // vándorlók
+    for (var w = 0; w < G.wanderers.length; w++) {
+      var wd = G.wanderers[w]; var mp = wd.mesh.position;
+      var tx = p.x - mp.x, tz = p.z - mp.z, td = Math.hypot(tx, tz) || 1;
+      wd.vx += (tx / td * wd.spd - wd.vx) * Math.min(1, dt * 1.4); wd.vz += (tz / td * wd.spd - wd.vz) * Math.min(1, dt * 1.4);
+      mp.x += wd.vx * dt; mp.z += wd.vz * dt;
+      var wr = Math.hypot(mp.x, mp.z); if (wr > ARENA - 1.2) { mp.x *= (ARENA - 1.2) / wr; mp.z *= (ARENA - 1.2) / wr; wd.vx *= -0.5; wd.vz *= -0.5; }
+      mp.y = 0.9 + Math.abs(Math.sin(G.t * 4 + w)) * 0.25;
+      wd.mesh.rotation.x += dt * 2.2; wd.mesh.rotation.y += dt * 1.7;
+      if (Math.hypot(mp.x - p.x, mp.z - p.z) < 1.4) { hit(mp.x, mp.z); if (G.state !== 'playing') return; }
+      if (Math.random() < 0.15) spawnP(mp.x, mp.y, mp.z, (Math.random() - 0.5), 0.4, (Math.random() - 0.5), 1.0, 0.5, 0.2, 0.5);
+    }
+    ring.rotation.z += dt * 0.15; ring2.rotation.z -= dt * 0.25;
+    rim.intensity = 0.8 + Math.sin(G.t * 2.1) * 0.25;
+  }
+  function updateCamera(dt) {
+    if (G.state === 'menu' || G.state === 'over') {
+      G.orbit += dt * 0.18;
+      var ox = Math.cos(G.orbit) * 19, oz = Math.sin(G.orbit) * 19;
+      camera.position.lerp(new THREE.Vector3(ox, 10.5, oz), Math.min(1, dt * 2.5));
+      camera.lookAt(0, 1.1, 0);
+      return;
+    }
+    var p = playerGroup.position;
+    var want = new THREE.Vector3(p.x * 0.55, 10.4, p.z * 0.55 + 13.2);
+    camera.position.lerp(want, Math.min(1, dt * 4.2));
+    var look = new THREE.Vector3(p.x * 0.72, 1.1, p.z * 0.72);
+    camera.lookAt(look);
+    if (G.shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * G.shake * 0.7;
+      camera.position.y += (Math.random() - 0.5) * G.shake * 0.5;
+    }
+  }
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (G.state === 'playing') { update(dt); }
+    else { G.t += dt * 0.5; }
+    if (G.state !== 'playing') {
+      // a kristályok és akadályok díszként mozognak a menüben is
+      for (var i = 0; i < G.crystals.length; i++) { var c = G.crystals[i]; if (c.got) continue; c.mesh.rotation.y += dt * 1.2; c.mesh.position.y = 1.25 + Math.sin(G.t * 2 + c.ph) * 0.2; }
+    }
+    updateP(dt);
+    updateCamera(dt);
+    // sérthetetlenség villogás
+    var blink = G.inv > 0 && Math.floor(G.t * 16) % 2 === 0;
+    ball.visible = !blink; ringBall.visible = !blink;
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  buildLevel(1); G.state = 'menu'; G.level = 1; syncHud();
+
+  /* ---------- bemenet ---------- */
+  window.addEventListener('keydown', function (ev) {
+    keys[ev.code] = true;
+    if (ev.code === 'Space' || ev.code === 'ArrowUp' || ev.code === 'ArrowDown') ev.preventDefault();
+    if (ev.code === 'KeyP' || ev.code === 'Escape') { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); }
+    if (ev.code === 'Enter') { if (G.state === 'menu' || G.state === 'over') start(); else if (G.state === 'level') nextLevel(); }
+  });
+  window.addEventListener('keyup', function (ev) { keys[ev.code] = false; });
+  // joystick (érintés + egér)
+  var stick = document.getElementById('stick'), knob = document.getElementById('knob');
+  var joy = { id: null, ox: 0, oy: 0 };
+  function joyStart(ev) {
+    if (G.state !== 'playing') return;
+    if (joy.id !== null) return;
+    joy.id = ev.pointerId; joy.ox = ev.clientX; joy.oy = ev.clientY;
+    stick.style.display = 'block'; knob.style.display = 'block';
+    stick.style.left = (ev.clientX - 60) + 'px'; stick.style.top = (ev.clientY - 60) + 'px';
+    knob.style.left = (ev.clientX - 26) + 'px'; knob.style.top = (ev.clientY - 26) + 'px';
+    resumeAudio();
+  }
+  function joyMove(ev) {
+    if (joy.id !== ev.pointerId) return;
+    var dx = ev.clientX - joy.ox, dy = ev.clientY - joy.oy;
+    var d = Math.hypot(dx, dy), max = 56; if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    knob.style.left = (joy.ox + dx - 26) + 'px'; knob.style.top = (joy.oy + dy - 26) + 'px';
+    input.x = dx / max; input.z = dy / max;
+  }
+  function joyEnd(ev) {
+    if (joy.id !== ev.pointerId) return;
+    joy.id = null; input.x = 0; input.z = 0;
+    stick.style.display = 'none'; knob.style.display = 'none';
+  }
+  cvs.addEventListener('pointerdown', function (ev) { ev.preventDefault(); joyStart(ev); });
+  window.addEventListener('pointermove', joyMove);
+  window.addEventListener('pointerup', joyEnd);
+  window.addEventListener('pointercancel', joyEnd);
+  document.getElementById('btnStart').addEventListener('click', start);
+  document.getElementById('btnAgain').addEventListener('click', start);
+  document.getElementById('btnNext').addEventListener('click', nextLevel);
+  document.getElementById('btnResume').addEventListener('click', resume);
+  document.getElementById('btnPause').addEventListener('click', function () { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); });
+  document.getElementById('btnSound').addEventListener('click', function () { muted = !muted; store.set('muted', muted); this.textContent = muted ? '🔇' : '🔊'; if (!muted) resumeAudio(); });
+  document.getElementById('btnSound').textContent = muted ? '🔇' : '🔊';
+  window.addEventListener('blur', function () { if (G.state === 'playing') pause(); });
+
+  window.__game = {
+    title: TITLE, ready: true, start: start, pause: pause, resume: resume, restart: start, next: nextLevel,
+    get state() { return G.state; }, get score() { return G.score; }, get level() { return G.level; }, get health() { return G.health; },
+    get got() { return G.got; }, get total() { return G.total; }, get best() { return best; },
+    get hazards() { return G.hazards.length; }, get wanderers() { return G.wanderers.length; },
+    debug: {
+      crystals: function () { return G.crystals.filter(function (c) { return !c.got; }).map(function (c) { return { x: c.x, z: c.z }; }); },
+      tp: function (x, z) { playerGroup.position.x = x; playerGroup.position.z = z; vel.set(0, 0, 0); },
+      pos: function () { return { x: playerGroup.position.x, z: playerGroup.position.z }; },
+      input: function (x, z) { input.x = x; input.z = z; }
+    }
+  };
+})();
+</script>
+</body>
+</html>

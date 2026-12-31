@@ -1,0 +1,61 @@
+{
+  "checkedAt": "2026-12-28T00:38:42.938Z",
+  "note": "Valódi indítási kísérletek ebben az appban (npx/docker). Csak az ok:true bejegyzések számítanak „Kész” állapotúnak.",
+  "entries": {
+    "manual/context7": {
+      "ok": true,
+      "tools": 2,
+      "secs": 7.7,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/chrome-devtools": {
+      "ok": true,
+      "tools": 38,
+      "secs": 2.3,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/wikipedia": {
+      "ok": true,
+      "tools": 2,
+      "secs": 4,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "io.github.microsoft/playwright-mcp": {
+      "ok": true,
+      "tools": 25,
+      "secs": 1.6,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/filesystem": {
+      "ok": true,
+      "tools": 18,
+      "secs": 1.6,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/memory": {
+      "ok": true,
+      "tools": 9,
+      "secs": 1.4,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/sequential-thinking": {
+      "ok": true,
+      "tools": 1,
+      "secs": 1.4,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/everything": {
+      "ok": true,
+      "tools": 16,
+      "secs": 1.6,
+      "checkedAt": "2026-12-28T00:38:42.938Z"
+    },
+    "manual/github": {
+      "ok": false,
+      "tools": 0,
+      "secs": 0,
+      "checkedAt": "2026-12-28T00:38:42.938Z",
+      "error": "spawn docker ENOENT"
+    }
+  }
+}
