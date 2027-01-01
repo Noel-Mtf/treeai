@@ -1,0 +1,172 @@
+name: Android APK készítése
+
+# Kézzel indítható: Actions → „Android APK készítése” → Run workflow,
+# vagy címke feltolásakor (pl. android-v1.0.0) automatikusan lefut.
+#
+# Mit csinál?
+#   1. Lefuttatja az egységteszteket és legyártja a kiadási APK-t (aláírva, ha a kulcstár titok megvan).
+#   2. Az APK-t átnevezi TreeAI-Android-<verzió>.apk-ra, és a futás mellé letölthető mellékletként feltölti.
+#   3. A laptop TreeAI legutóbbi GitHub-kiadásába (Noel-Mtf/treeai, a legfrissebb kiadás) feltölti
+#      ugyanazt az APK-t. NEM hoz létre új kiadást, így a „latest” kiadás a laptop .exe-jéé marad,
+#      és a laptop latest.yml-alapú frissítője mit sem vesz észre.
+#   4. Ugyanabból a kiadásból törli a korábbi TreeAI-Android-*.apk fájlokat, hogy mindig csak a
+#      legfrissebb Android APK legyen ott. A laptopos .exe-hez, latest.yml-hez és .blockmaphez nem nyúl.
+#
+# Hol lakik az Android kód? A Noel-Mtf/treeai repóban az android/ alkönyvtárban (APP_DIR: android).
+# APP_DIR értékét állítsd „android”-ra (és a TREEAI_RELEASE_TOKEN helyett elég a futás GITHUB_TOKEN-je).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  contents: write
+
+env:
+  APP_DIR: android
+  RELEASE_REPO: Noel-Mtf/treeai
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # A kiadásba íráshoz: ha az Android külön repóban van, ez egy Noel-Mtf/treeai-ra szóló token
+      # (TREEAI_RELEASE_TOKEN titok); ha ugyanabban a repóban, elég a futás saját tokenje.
+      GH_TOKEN: ${{ secrets.TREEAI_RELEASE_TOKEN || github.token }}
+      # A lépés-szintű feltételekben a secrets nem használható, ezért env-en át adjuk.
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      # Beépített Google OAuth kliens a Google Workspace Connectorokhoz (1.0.6). A kliens-azonosító
+      # nem titok (a build.gradle.kts-ban van alapértéke); a titok a GitHub Secretsből kerül a BuildConfigba.
+      GOOGLE_MCP_CLIENT_ID: ${{ secrets.GOOGLE_MCP_CLIENT_ID }}
+      GOOGLE_MCP_CLIENT_SECRET: ${{ secrets.GOOGLE_MCP_CLIENT_SECRET }}
+    steps:
+      - name: Forrás letöltése
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # A GitHub ubuntu-latest futógépen az Android SDK már telepítve van (ANDROID_HOME /
+      # ANDROID_SDK_ROOT alatt, platformokkal és build-tools-szal). A korábbi
+      # android-actions/setup-android@v3 lépés elbukott („Failed to find package 'tools'”),
+      # mert a régi 'tools' csomag már nincs a Google SDK-tárában – ezért csak ellenőrizzük.
+      - name: Android SDK ellenőrzése
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then echo "::error::Nincs Android SDK a futógépen ($SDK)."; exit 1; fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          ls "$SDK/platforms" "$SDK/build-tools" || true
+          ls "$SDK/platforms" | grep -q 'android-35' || sdkmanager --sdk_root="$SDK" "platforms;android-35" >/dev/null
+          ls "$SDK/build-tools" | grep -q . || sdkmanager --sdk_root="$SDK" "build-tools;35.0.0" >/dev/null
+
+      - name: Gradle gyorsítótár
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Titkok ellenőrzése (érték kiírása nélkül)
+        run: |
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "::warning title=KEYSTORE_BASE64::A KEYSTORE_BASE64 titok nincs beállítva – az APK a debug kulccsal készül. Telepíthető, de egy későbbi rendes kulccsal aláírt verzió nem tudja majd frissíteni."
+          else
+            echo "KEYSTORE_BASE64 be van állítva – az APK a kiadási kulccsal lesz aláírva."
+          fi
+          if [ -z "${{ secrets.TREEAI_RELEASE_TOKEN }}" ]; then
+            echo "::notice title=TREEAI_RELEASE_TOKEN::Nincs külön kiadási token – a futás saját GITHUB_TOKEN-jével próbálunk a Noel-Mtf/treeai kiadásába írni. Ha az Android külön repóban van, ehhez a TREEAI_RELEASE_TOKEN titok kell."
+          fi
+
+      - name: Kiadási kulcstár visszaállítása
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/treeai-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/treeai-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/treeai-release.jks" | awk '{print "Kulcstár mérete:", $5, "bájt"}'
+
+      - name: Egységtesztek és kiadási APK
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon --stacktrace
+
+      - name: APK átnevezése és ellenőrzése
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          VERSION=$(grep -oP 'val appVersionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ]; then echo "::error::Nem találom a verziószámot (appVersionName) az app/build.gradle.kts-ben."; exit 1; fi
+          APK="app/build/outputs/apk/release/app-release.apk"
+          OUT="$RUNNER_TEMP/TreeAI-Android-$VERSION.apk"
+          cp "$APK" "$OUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          echo "APK_NAME=TreeAI-Android-$VERSION.apk" >> "$GITHUB_ENV"
+          ls -l "$OUT"
+          # Az aláírás ellenőrzése (a tanúsítvány alanyát kiírjuk, az nem titok).
+          APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort | tail -1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$OUT" | head -6 || true
+          else
+            echo "apksigner nem található – aláírás-ellenőrzés kihagyva."
+          fi
+          {
+            echo "### TreeAI Android $VERSION"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| APK | \`TreeAI-Android-$VERSION.apk\` |"
+            echo "| Méret | $(du -h "$OUT" | cut -f1) |"
+            echo "| Aláírás | $([ -n "$KEYSTORE_FILE" ] && echo 'kiadási kulcs' || echo 'debug kulcs (nincs KEYSTORE_BASE64)') |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: APK feltöltése a futás mellékletei közé
+        uses: actions/upload-artifact@v4
+        with:
+          name: TreeAI-Android-${{ env.VERSION }}
+          path: ${{ env.APK_FILE }}
+          if-no-files-found: error
+
+      - name: Feltöltés a laptop legutóbbi kiadásába (nem hoz létre új kiadást)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          # A legutóbbi, már létező kiadás a Noel-Mtf/treeai repóban (ez a laptop .exe-jének kiadása).
+          # Nem hozunk létre kiadást és nem nyúlunk a „latest” jelöléshez: csak feltesszük az APK-t.
+          TAG=$(gh api "repos/$RELEASE_REPO/releases/latest" --jq .tag_name)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
+            echo "::error::A $RELEASE_REPO repóban nincs még kiadás – előbb a laptop .exe-jének kiadása kell fusson."
+            exit 1
+          fi
+          echo "Célkiadás: $TAG"
+          gh release upload "$TAG" "$APK_FILE" --repo "$RELEASE_REPO" --clobber
+          # A korábbi Android APK-k törlése ugyanebből a kiadásból. Csak a TreeAI-Android-*.apk fájlokat
+          # érintjük, a laptopos .exe-t, latest.yml-t és .blockmapet nem.
+          OLD_APKS=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' \
+            | grep -E '^TreeAI-Android-.*\.apk$' | grep -Fxv "$APK_NAME" || true)
+          if [ -n "$OLD_APKS" ]; then
+            while IFS= read -r OLD_APK; do
+              [ -n "$OLD_APK" ] || continue
+              echo "Korábbi Android APK törlése: $OLD_APK"
+              gh release delete-asset "$TAG" "$OLD_APK" --repo "$RELEASE_REPO" --yes
+            done <<< "$OLD_APKS"
+          else
+            echo "Nincs törlendő korábbi Android APK a $TAG kiadásban."
+          fi
+          AFTER=$(gh api "repos/$RELEASE_REPO/releases/latest" --jq .tag_name)
+          echo "Legutóbbi kiadás feltöltés után: $AFTER"
+          if [ "$AFTER" != "$TAG" ]; then
+            echo "::warning::A legutóbbi kiadás címkéje megváltozott ($TAG → $AFTER)."
+          fi
+          {
+            echo ""
+            echo "Feltöltve a **$TAG** kiadásba ($RELEASE_REPO): \`$APK_NAME\`"
+            echo ""
+            echo "A kiadás fájljai:"
+            gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

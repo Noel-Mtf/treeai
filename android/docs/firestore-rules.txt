@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// TreeAI – Firestore biztonsági szabályok (Firebase konzol → Firestore Database → Rules)
+//
+// Két gyűjteményt használunk, mindkettő csak bejelentkezett (anonim) felhasználónak:
+//   treeaiRelay/{room}/{doc=**}    – a távoli elérés átjárója (a laptop relay.js és az Android app)
+//   treeaiNotes/{syncId}/{doc=**}  – a jegyzetek felhőszinkronja (laptop ↔ telefon)
+// Minden más gyűjtemény olvasása és írása tilos.
+//
+// A szabályok a Firebase konzolban a treeai-app projektnél már így vannak beállítva;
+// ha valamiért újra kellene másolni őket, ez a teljes szöveg.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Távoli elérés átjárója: a szoba azonosítója (room) egy titokból származik,
+    // a tartalom pedig végponttól végpontig titkosított (AES-256-GCM), a Firestore csak
+    // rejtett csomagokat lát. Így a bejelentkezett felhasználó sem tudja elolvasni.
+    match /treeaiRelay/{room}/{doc=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Jegyzet-szinkron: ugyanaz a szoba-elv (syncId a szinkronkódból), a szöveg titkosítva.
+    match /treeaiNotes/{syncId}/{doc=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Minden más: tilos.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
