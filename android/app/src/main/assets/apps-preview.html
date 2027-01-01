@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root { --accent: {{ACCENT}}; --bg: #0b1220; --card: #131c2e; --line: #24314a; --text: #e8eefc; --muted: #93a4c3; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #0b1220; color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body.preview { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 22px 12px; background: radial-gradient(1200px 600px at 50% 0%, #16233c 0%, #0b1220 60%); }
+  body.preview .frame { width: 392px; max-width: 96vw; height: 780px; max-height: 86vh; border-radius: 44px; border: 10px solid #0a0f1a; box-shadow: 0 30px 70px rgba(0,0,0,.55), inset 0 0 0 2px #1d2940; overflow: hidden; position: relative; background: var(--bg); }
+  body.preview .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 112px; height: 24px; border-radius: 14px; background: #0a0f1a; z-index: 5; }
+  body.preview .caption { color: var(--muted); font-size: 13px; text-align: center; max-width: 460px; line-height: 1.45; }
+  body.window { height: 100vh; overflow: hidden; }
+  body.window .frame { width: 100%; height: 100%; border: 0; border-radius: 0; }
+  body.window .notch { display: none; }
+  .frame { position: relative; }
+  .app { position: absolute; inset: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, #0b1220) 0%, var(--bg) 42%); }
+  body.preview .app { padding-top: 30px; }
+  .top { padding: 14px 18px 8px; }
+  .top h1 { margin: 0; font-size: 21px; letter-spacing: -.2px; display: flex; align-items: center; gap: 8px; }
+  .top p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .body { flex: 1; overflow: auto; padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--muted); font-weight: 600; letter-spacing: .2px; }
+  .big { font-size: 56px; font-weight: 800; text-align: center; letter-spacing: -2px; margin: 6px 0 4px; }
+  .unit { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; justify-content: center; }
+  button.btn { appearance: none; border: 1px solid var(--line); background: #1b2740; color: var(--text); font-size: 15px; font-weight: 600; border-radius: 14px; padding: 11px 18px; cursor: pointer; }
+  button.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+  button.btn.ghost { background: transparent; }
+  button.btn:active { transform: scale(.97); }
+  .item { display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:last-child { border-bottom: 0; }
+  .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--muted); display: grid; place-items: center; font-size: 13px; flex: 0 0 auto; }
+  .item.done .box { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .item.done span.txt { color: var(--muted); text-decoration: line-through; }
+  textarea.note { width: 100%; min-height: 130px; resize: vertical; background: #0e1626; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: inherit; font-size: 14px; line-height: 1.5; }
+  .info { color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .timer { font-variant-numeric: tabular-nums; }
+  .tabs { display: flex; gap: 6px; padding: 8px 10px 12px; border-top: 1px solid var(--line); background: rgba(10,15,26,.72); backdrop-filter: blur(8px); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 14px; cursor: pointer; color: var(--muted); font-size: 11px; border: 0; background: transparent; }
+  .tab.on { color: var(--text); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  .tab .ico { font-size: 19px; line-height: 1; }
+  .foot { color: var(--muted); font-size: 11px; text-align: center; padding: 0 0 10px; }
+  @media (max-width: 420px) { body.preview .frame { height: 720px; } }
+</style>
+</head>
+<body class="{{BODY_CLASS}}">
+<div class="frame">
+  <div class="notch"></div>
+  <div id="app" class="app"></div>
+</div>
+<div class="caption" id="caption">{{CAPTION}}</div>
+<script>window.__APP_SPEC__ = {{SPEC_JSON}};</script>
+<script>
+(function () {
+  var S = window.__APP_SPEC__ || {};
+  var screens = Array.isArray(S.screens) ? S.screens : [];
+  var store = {};
+  try { store = JSON.parse(localStorage.getItem('treeapps:' + (S.id || S.name)) || '{}') || {}; } catch (e) { store = {}; }
+  function save() { try { localStorage.setItem('treeapps:' + (S.id || S.name), JSON.stringify(store)); } catch (e) { /* ignore */ } }
+  var active = 0;
+  var timerOn = false;
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (k === 'class') el.className = attrs[k]; else if (k === 'text') el.textContent = attrs[k]; else el.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function get(k, d) { return store[k] == null ? d : store[k]; }
+  function set(k, v) { store[k] = v; save(); render(); }
+  function screenBody(sc) {
+    var id = sc.id || 's';
+    var kind = sc.kind || 'info';
+    if (kind === 'counter') {
+      var v = Number(get('c_' + id, sc.start || 0)) || 0;
+      return [h('div', { class: 'card' }, [
+        h('h2', { text: sc.title || 'Számláló' }),
+        h('div', { class: 'big', text: String(v) }),
+        h('div', { class: 'unit', text: sc.unit || '' }),
+        h('div', { class: 'row' }, [
+          h('button', { class: 'btn', text: '− ' + (sc.unit || 1), onclick: function () { set('c_' + id, v - (Number(sc.step) || 1)); } }),
+          h('button', { class: 'btn primary', text: '+ ' + (sc.unit || 1), onclick: function () { set('c_' + id, v + (Number(sc.step) || 1)); } })
+        ])
+      ])];
+    }
+    if (kind === 'checklist') {
+      var items = Array.isArray(sc.items) ? sc.items : [];
+      var done = get('l_' + id, '');
+      var list = h('div', { class: 'card' }, [h('h2', { text: sc.title || 'Lista' })]);
+      items.forEach(function (it, i) {
+        var on = String(done).split(',').indexOf(String(i)) >= 0;
+        list.appendChild(h('div', { class: 'item' + (on ? ' done' : ''), onclick: function () {
+          var cur = String(get('l_' + id, '')).split(',').filter(function (x) { return x !== ''; });
+          var ix = cur.indexOf(String(i));
+          if (ix >= 0) cur.splice(ix, 1); else cur.push(String(i));
+          set('l_' + id, cur.join(','));
+        } }, [h('div', { class: 'box', text: on ? '✓' : '' }), h('span', { class: 'txt', text: it })]));
+      });
+      return [list];
+    }
+    if (kind === 'notes') {
+      var ta = h('textarea', { class: 'note', placeholder: sc.placeholder || 'Írd ide a jegyzetedet…' });
+      ta.value = String(get('n_' + id, ''));
+      ta.addEventListener('input', function () { store['n_' + id] = ta.value; save(); });
+      return [h('div', { class: 'card' }, [h('h2', { text: sc.title || 'Jegyzet' }), ta])];
+    }
+    if (kind === 'timer') {
+      var secs = Number(get('t_' + id, 0)) || 0;
+      var label = h('div', { class: 'big timer', text: fmt(secs) });
+      var running = timerOn;
+      function tick() { if (!timerOn) return; secs += 1; store['t_' + id] = secs; save(); label.textContent = fmt(secs); window.setTimeout(tick, 1000); }
+      return [h('div', { class: 'card' }, [
+        h('h2', { text: sc.title || 'Időzítő' }),
+        label,
+        h('div', { class: 'unit', text: sc.unit || '' }),
+        h('div', { class: 'row' }, [
+          h('button', { class: 'btn primary', text: running ? '⏸ Szünet' : '▶ Indítás', onclick: function () { timerOn = !timerOn; if (timerOn) tick(); render(); } }),
+          h('button', { class: 'btn ghost', text: '⟲ Nullázás', onclick: function () { timerOn = false; set('t_' + id, 0); } })
+        ])
+      ])];
+    }
+    return [h('div', { class: 'card' }, [h('h2', { text: sc.title || 'Információ' }), h('div', { class: 'info', text: sc.text || '' })])];
+  }
+  function fmt(s) { var m = Math.floor(s / 60), x = s % 60; return (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+  function render() {
+    var app = document.getElementById('app');
+    if (!app) return;
+    app.innerHTML = '';
+    app.style.setProperty('--accent', S.accent || '#2563eb');
+    var sc = screens[active] || { title: S.name || 'App', kind: 'info', text: S.tagline || '' };
+    app.appendChild(h('div', { class: 'top' }, [h('h1', {}, [(S.emoji || '📱') + ' ' + (S.name || 'App')]), h('p', { text: S.tagline || '' })]));
+    var body = h('div', { class: 'body' });
+    screenBody(sc).forEach(function (n) { body.appendChild(n); });
+    if (sc.note) body.appendChild(h('div', { class: 'card' }, [h('div', { class: 'info', text: sc.note })]));
+    app.appendChild(body);
+    if (screens.length > 1) {
+      var tabs = h('div', { class: 'tabs' });
+      screens.forEach(function (s, i) { tabs.appendChild(h('button', { class: 'tab' + (i === active ? ' on' : ''), onclick: function () { active = i; timerOn = false; render(); } }, [h('span', { class: 'ico', text: s.icon || '•' }), h('span', { text: s.title || ('Oldal ' + (i + 1)) })])); });
+      app.appendChild(tabs);
+    }
+    var foot = document.getElementById('caption');
+    if (foot && document.body.className !== 'preview') foot.style.display = 'none';
+  }
+  render();
+})();
+</script>
+</body>
+</html>
