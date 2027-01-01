@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>TreeAI kalitka</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+    #cage { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 16px rgba(40, 30, 10, .28)); }
+
+    /* ajtó: a bal széle a zsanér, kifelé nyílik */
+    #door { transform-origin: 66px 236px; transition: transform .38s cubic-bezier(.3, 1.4, .5, 1); }
+    body[data-phase="door-open"] #door,
+    body[data-phase="bird-in"] #door { transform: rotate(-74deg); }
+    body[data-phase="door-close"] #door,
+    body[data-phase="wave"] #door { transform: rotate(0deg); }
+
+    /* a madár a kalitkában */
+    #cageBird { opacity: 0; }
+    body[data-phase="bird-in"] #cageBird,
+    body[data-phase="door-close"] #cageBird,
+    body[data-phase="wave"] #cageBird { opacity: 1; }
+    body[data-phase="bird-in"] #cageBird { animation: birdIn .72s cubic-bezier(.35, .1, .4, 1) both; }
+    @keyframes birdIn {
+      0% { transform: translate(-114px, 8px) rotate(-16deg); opacity: 0; }
+      15% { opacity: 1; }
+      55% { transform: translate(-56px, -22px) rotate(6deg); }
+      100% { transform: translate(0px, 0px) rotate(0deg); }
+    }
+    body[data-phase="bird-in"] #cwL { animation: cflapL .2s ease-in-out infinite; }
+    body[data-phase="bird-in"] #cwR { animation: cflapR .2s ease-in-out infinite; }
+    @keyframes cflapL { 0%, 100% { transform: rotate(6deg); } 50% { transform: rotate(-58deg); } }
+    @keyframes cflapR { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(58deg); } }
+
+    /* integetés: a szárny lobog, a madár kicsit megugrik */
+    body[data-phase="wave"] #cageBird { animation: cwave .45s ease-in-out infinite; }
+    @keyframes cwave { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(-4deg); } }
+    body[data-phase="wave"] #cwL { transform-origin: 18px 74px; animation: cwaveWing .34s ease-in-out infinite; }
+    @keyframes cwaveWing { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-72deg); } }
+    body[data-phase="wave"] #cwR { transform-origin: 102px 74px; animation: cwaveWingR .34s ease-in-out infinite; }
+    @keyframes cwaveWingR { 0%, 100% { transform: rotate(6deg); } 50% { transform: rotate(20deg); } }
+
+    /* a kalitka ringása, amikor a madár leszáll */
+    body[data-phase="bird-in"] #cage { animation: cageNudge .5s ease-out .55s 1; }
+    @keyframes cageNudge { 0%, 100% { transform: translateY(0) rotate(0deg); } 35% { transform: translateY(2px) rotate(.6deg); } 70% { transform: translateY(-1px) rotate(-.4deg); } }
+  </style>
+</head>
+<body data-phase="idle">
+  <svg id="cage" viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg" aria-label="TreeAI kalitka">
+    <defs>
+      <linearGradient id="cBrass" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#e2bf7a"/>
+        <stop offset="50%" stop-color="#b98c4c"/>
+        <stop offset="100%" stop-color="#8d6532"/>
+      </linearGradient>
+      <linearGradient id="cWood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#c99560"/>
+        <stop offset="100%" stop-color="#8f5f2f"/>
+      </linearGradient>
+      <linearGradient id="cLeaf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#9fdc8c"/>
+        <stop offset="100%" stop-color="#3f9a5c"/>
+      </linearGradient>
+      <radialGradient id="cBodyG" cx="42%" cy="34%" r="72%">
+        <stop offset="0%" stop-color="#b9e3a2"/>
+        <stop offset="55%" stop-color="#7cc272"/>
+        <stop offset="100%" stop-color="#4c9a63"/>
+      </radialGradient>
+      <radialGradient id="cBellyG" cx="50%" cy="40%" r="65%">
+        <stop offset="0%" stop-color="#f6fbf0"/>
+        <stop offset="100%" stop-color="#dcefd2"/>
+      </radialGradient>
+      <!-- a kalitka rácsa: íves tetejű ketrec, függőleges pálcákkal és abroncsokkal -->
+      <clipPath id="cClip"><path d="M56 322 L56 122 C56 62 100 30 150 30 C200 30 244 62 244 122 L244 322 Z"/></clipPath>
+      <g id="bars">
+        <path d="M56 322 L56 122 C56 62 100 30 150 30 C200 30 244 62 244 122 L244 322" fill="none" stroke="url(#cBrass)" stroke-width="4.5" stroke-linejoin="round"/>
+        <g clip-path="url(#cClip)" stroke="#b98c4c" stroke-width="2.6" fill="none">
+          <path d="M72 322 L72 96 M88 322 L88 76 M104 322 L104 60 M120 322 L120 48 M136 322 L136 42 M150 322 L150 40 M164 322 L164 42 M180 322 L180 48 M196 322 L196 60 M212 322 L212 76 M228 322 L228 96"/>
+          <ellipse cx="150" cy="122" rx="94" ry="11" stroke="#a87d42" stroke-width="3.4"/>
+          <ellipse cx="150" cy="196" rx="94" ry="10" stroke="#a87d42" stroke-width="2.6"/>
+          <ellipse cx="150" cy="268" rx="94" ry="10" stroke="#a87d42" stroke-width="2.6"/>
+          <ellipse cx="150" cy="318" rx="94" ry="9" stroke="#a87d42" stroke-width="3"/>
+        </g>
+      </g>
+    </defs>
+
+    <!-- akasztó gyűrű -->
+    <circle cx="150" cy="15" r="10" fill="none" stroke="#8d6532" stroke-width="4.5"/>
+    <path d="M150 25 L150 32" stroke="#8d6532" stroke-width="4.5" stroke-linecap="round"/>
+
+    <!-- hátsó rács (halványabban) -->
+    <g opacity=".55"><use href="#bars"/></g>
+
+    <!-- a fadarab (ülőke) -->
+    <g id="perch">
+      <path d="M102 264 C126 257 174 257 198 264" fill="none" stroke="#9b6b3a" stroke-width="8" stroke-linecap="round"/>
+      <path d="M104 262 C126 256 174 256 196 262" fill="none" stroke="#c08b52" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
+      <path d="M188 259 C196 250 207 249 213 253 C206 261 196 263 188 259 Z" fill="url(#cLeaf)" stroke="#2f7a4c" stroke-width="1.5"/>
+    </g>
+
+    <!-- a madár (ugyanaz, mint a TreeAI Bot: zöld leveles fejű kis madár) -->
+    <g transform="translate(118.8 198.7) scale(0.52)">
+      <g id="cageBird">
+        <ellipse cx="60" cy="111" rx="28" ry="5" fill="rgba(30,60,40,.14)"/>
+        <path d="M60 18 C92 18 106 46 106 74 C106 98 88 110 60 110 C32 110 14 98 14 74 C14 46 28 18 60 18 Z" fill="url(#cBodyG)" stroke="#357a4f" stroke-width="3.2"/>
+        <ellipse cx="60" cy="84" rx="30" ry="24" fill="url(#cBellyG)" opacity=".92"/>
+        <g>
+          <path d="M60 20 C60 12 66 6 74 4 C74 12 68 19 60 20 Z" fill="url(#cLeaf)" stroke="#2f7a4c" stroke-width="2.4"/>
+          <path d="M60 20 C58 13 52 8 45 7 C47 14 53 19 60 20 Z" fill="#6cc47c" stroke="#2f7a4c" stroke-width="2.2"/>
+        </g>
+        <ellipse cx="43" cy="58" rx="13" ry="14" fill="#ffffff" stroke="#2f6b48" stroke-width="2.4"/>
+        <ellipse cx="77" cy="58" rx="13" ry="14" fill="#ffffff" stroke="#2f6b48" stroke-width="2.4"/>
+        <circle cx="45" cy="59" r="6.4" fill="#1e2a22"/>
+        <circle cx="79" cy="59" r="6.4" fill="#1e2a22"/>
+        <circle cx="47.2" cy="56.6" r="2.2" fill="#ffffff"/>
+        <circle cx="81.2" cy="56.6" r="2.2" fill="#ffffff"/>
+        <path d="M60 66 L66 73 L60 79 L54 73 Z" fill="#f2a13b" stroke="#c97a1e" stroke-width="1.9" stroke-linejoin="round"/>
+        <ellipse cx="29" cy="72" rx="6" ry="3.6" fill="#f39b9b" opacity=".7"/>
+        <ellipse cx="91" cy="72" rx="6" ry="3.6" fill="#f39b9b" opacity=".7"/>
+        <g id="cwL" style="transform-origin:18px 74px"><path d="M18 70 C8 74 8 88 18 92 C22 84 22 76 18 70 Z" fill="#4c9a63" stroke="#2f7a4c" stroke-width="2.2"/></g>
+        <g id="cwR" style="transform-origin:102px 74px"><path d="M102 70 C112 74 112 88 102 92 C98 84 98 76 102 70 Z" fill="#4c9a63" stroke="#2f7a4c" stroke-width="2.2"/></g>
+        <path d="M46 108 l-5 6 M46 108 l0 7 M46 108 l5 6" stroke="#c97a1e" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+        <path d="M74 108 l-5 6 M74 108 l0 7 M74 108 l5 6" stroke="#c97a1e" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+      </g>
+    </g>
+
+    <!-- első rács: a madár a kalitkán belül látszik -->
+    <use href="#bars"/>
+
+    <!-- ajtó (a bal széle a zsanér) -->
+    <g id="door">
+      <rect x="66" y="172" width="52" height="128" rx="9" fill="rgba(255,255,255,.10)" stroke="url(#cBrass)" stroke-width="4"/>
+      <path d="M82 180 L82 296 M96 178 L96 298 M110 180 L110 296" stroke="#b98c4c" stroke-width="2.4"/>
+      <circle cx="109" cy="238" r="4.6" fill="#e2bf7a" stroke="#8d6532" stroke-width="1.6"/>
+    </g>
+
+    <!-- alap és lábak -->
+    <rect x="44" y="318" width="212" height="28" rx="11" fill="url(#cWood)" stroke="#7c5426" stroke-width="3.4"/>
+    <rect x="56" y="324" width="188" height="6" rx="3" fill="#e0b077" opacity=".55"/>
+    <rect x="64" y="344" width="28" height="14" rx="7" fill="#8a5f30"/>
+    <rect x="208" y="344" width="28" height="14" rx="7" fill="#8a5f30"/>
+  </svg>
+  <script src="cage.js"></script>
+</body>
+</html>

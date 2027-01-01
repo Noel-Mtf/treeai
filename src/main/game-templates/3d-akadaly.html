@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#070a18;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf2ff;user-select:none;touch-action:none}
+  #wrap{position:fixed;inset:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none;font-weight:700;z-index:3}
+  .hud-box{background:rgba(8,14,34,.55);border:1px solid rgba(120,220,255,.25);border-radius:14px;padding:7px 12px;backdrop-filter:blur(6px);font-size:14px;line-height:1.25;display:inline-block;margin-right:8px}
+  .hud-box b{font-size:19px;color:#7ff0ff;text-shadow:0 0 12px rgba(90,220,255,.7)}
+  .hud-right{display:flex;gap:8px;pointer-events:auto}
+  .hud-btn{width:42px;height:42px;border-radius:12px;border:1px solid rgba(120,220,255,.3);background:rgba(8,14,34,.6);color:#dff3ff;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .hud-btn:active{transform:scale(.94)}
+  #hearts{display:inline-flex;gap:5px;margin-left:8px;vertical-align:middle}
+  .heart{width:15px;height:15px;background:#ff4d6d;clip-path:polygon(50% 100%,0 38%,10% 12%,30% 6%,50% 24%,70% 6%,90% 12%,100% 38%);filter:drop-shadow(0 0 6px rgba(255,80,110,.8))}
+  .heart.off{background:#3a4258;filter:none}
+  .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,rgba(20,60,130,.72),rgba(4,6,18,.93));backdrop-filter:blur(3px);transition:opacity .25s;z-index:6}
+  .ov.hide{opacity:0;pointer-events:none}
+  .ov h1{margin:0;font-size:clamp(28px,7vw,46px);background:linear-gradient(90deg,#7ff0ff,#b28bff,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(120,180,255,.55))}
+  .ov p{margin:0;max-width:470px;color:#c0cbea;font-size:15px;line-height:1.45}
+  .ov .big{font-size:40px;font-weight:800;color:#ffd166;text-shadow:0 0 18px rgba(255,190,80,.6)}
+  .btn{border:0;border-radius:999px;padding:14px 34px;font-size:17px;font-weight:800;color:#06121f;background:linear-gradient(135deg,#7ff0ff,#8ea2ff);box-shadow:0 8px 30px rgba(90,180,255,.45);cursor:pointer}
+  .btn:active{transform:scale(.96)}
+  .keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;color:#a9b6dd;font-size:13px}
+  .key{border:1px solid rgba(140,200,255,.3);border-radius:8px;padding:4px 9px;background:rgba(18,28,60,.6)}
+  #touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:18px 20px 26px;pointer-events:none;z-index:4}
+  .tgroup{display:flex;gap:12px;pointer-events:auto}
+  .tbtn{width:74px;height:74px;border-radius:50%;border:1px solid rgba(140,220,255,.3);background:rgba(12,24,52,.5);color:#dff6ff;font-size:26px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);touch-action:none;user-select:none}
+  .tbtn.jump{width:88px;height:88px;background:rgba(127,240,255,.26);border-color:rgba(127,240,255,.6);font-size:30px}
+  .tbtn.down{transform:scale(.93);background:rgba(127,240,255,.45)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div>
+      <span class="hud-box">Pont <b id="score">0</b></span><span class="hud-box">Szint <b id="level">1</b></span><span class="hud-box">Táv <b id="dist" style="color:#b28bff">0 m</b></span>
+      <div style="margin-top:8px"><span id="hearts"></span></div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnSound" title="Hang">🔊</button>
+      <button class="hud-btn" id="btnPause" title="Szünet">⏸</button>
+    </div>
+  </div>
+  <div id="touch">
+    <div class="tgroup"><div class="tbtn" id="tLeft">◀</div><div class="tbtn" id="tRight">▶</div></div>
+    <div class="tgroup"><div class="tbtn jump" id="tJump">⤒</div></div>
+  </div>
+  <div class="ov" id="ovStart">
+    <h1>{{TITLE}}</h1>
+    <p>A neon golyó magától száguld a fénypályán – neked csak kormányozni kell! Válts sávot a piros akadályok előtt, ugorj át az alacsony blokkokon, és szedd össze az aranykorongokat. A sebesség folyamatosan nő, minden 300 méter új szint.</p>
+    <button class="btn" id="btnStart">Játék indítása</button>
+    <div class="keys"><span class="key">← → / A D: sávváltás</span><span class="key">Szóköz / ↑: ugrás</span><span class="key">Érintés: gombok / húzás</span><span class="key">P: szünet</span></div>
+  </div>
+  <div class="ov hide" id="ovOver">
+    <h1>Játék vége</h1>
+    <div class="big" id="finalScore">0</div>
+    <p id="overMsg"></p>
+    <button class="btn" id="btnAgain">Újra</button>
+  </div>
+  <div class="ov hide" id="ovPause">
+    <h1>Szünet</h1>
+    <p>A golyó megáll.</p>
+    <button class="btn" id="btnResume">Folytatás</button>
+  </div>
+</div>
+<script src="three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var TITLE = '{{TITLE}}';
+  var cvs = document.getElementById('c');
+  if (!window.THREE) { document.getElementById('ovStart').innerHTML = '<h1>Hiba</h1><p>A 3D motor (three.min.js) nem érhető el.</p>'; return; }
+  var THREE = window.THREE;
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('ta-3dakadaly-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('ta-3dakadaly-' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var best = Number(store.get('best', 0)) || 0;
+  var muted = !!store.get('muted', false);
+
+  /* ---------- hang ---------- */
+  var AC = null;
+  function ac() { if (AC) return AC; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } return AC; }
+  function resumeAudio() { try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) {} }
+  function tone(f1, f2, dur, type, vol) {
+    var a = ac(); if (!a || muted) return; var t = a.currentTime; var o = a.createOscillator(); var g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dur, vol, cut) {
+    var a = ac(); if (!a || muted) return; var n = Math.floor(a.sampleRate * dur); var b = a.createBuffer(1, n, a.sampleRate); var d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.8);
+    var s = a.createBufferSource(); s.buffer = b; var g = a.createGain(); g.gain.value = vol || 0.16;
+    var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(cut || 1600, a.currentTime); f.frequency.exponentialRampToValueAtTime(140, a.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+  }
+  function sfxJump() { tone(360, 760, 0.14, 'sine', 0.1); }
+  function sfxCoin() { tone(1046, 1046, 0.055, 'square', 0.05); setTimeout(function () { tone(1568, 1568, 0.1, 'square', 0.05); }, 55); }
+  function sfxLane() { tone(520, 620, 0.05, 'triangle', 0.05); }
+  function sfxHit() { tone(220, 70, 0.3, 'sawtooth', 0.12); noise(0.25, 0.16, 900); }
+  function sfxLevel() { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { tone(f, f * 1.01, 0.15, 'triangle', 0.09); }, i * 85); }); }
+  function sfxOver() { [392, 330, 262, 196].forEach(function (f, i) { setTimeout(function () { tone(f, f * 0.7, 0.32, 'sawtooth', 0.1); }, i * 150); }); }
+
+  /* ---------- renderelő ---------- */
+  var renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05081a);
+  scene.fog = new THREE.Fog(0x05081a, 22, 78);
+  var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 220);
+  camera.position.set(0, 5.4, 9.6); camera.lookAt(0, 1.0, -8);
+  function resize() { var w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', resize); resize();
+
+  scene.add(new THREE.HemisphereLight(0x9fc8ff, 0x1a1440, 0.75));
+  var sun = new THREE.DirectionalLight(0xffffff, 1.1);
+  sun.position.set(6, 16, 8); sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024; sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.left = -10; sun.shadow.camera.right = 10; sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -26;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 60; sun.shadow.bias = -0.0009;
+  scene.add(sun); scene.add(sun.target);
+  var l1 = new THREE.PointLight(0xff4d9a, 1.1, 36); l1.position.set(-6, 5, -12); scene.add(l1);
+  var l2 = new THREE.PointLight(0x4dffe0, 1.1, 36); l2.position.set(6, 5, -24); scene.add(l2);
+
+  var LANES = [-2.3, 0, 2.3];
+  /* pálya szegmensek */
+  var SEG_LEN = 36, SEG_N = 4;
+  var segs = [];
+  var floorMat = new THREE.MeshStandardMaterial({ color: 0x101a3c, roughness: 0.55, metalness: 0.55 });
+  var railMat = new THREE.MeshStandardMaterial({ color: 0x7ff0ff, emissive: 0x2ab8ff, emissiveIntensity: 1.4, roughness: 0.3 });
+  var railMat2 = new THREE.MeshStandardMaterial({ color: 0xff7ad9, emissive: 0xff2ab0, emissiveIntensity: 1.2, roughness: 0.3 });
+  var laneMat = new THREE.MeshStandardMaterial({ color: 0x2a3f8a, emissive: 0x2a4fd0, emissiveIntensity: 0.7, roughness: 0.4 });
+  for (var si = 0; si < SEG_N; si++) {
+    var g = new THREE.Group();
+    var fl = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.5, SEG_LEN), floorMat); fl.position.y = -0.25; fl.receiveShadow = true; g.add(fl);
+    var rl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, SEG_LEN), railMat); rl.position.set(-4.2, 0.2, 0); g.add(rl);
+    var rr2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, SEG_LEN), railMat2); rr2.position.set(4.2, 0.2, 0); g.add(rr2);
+    for (var d = -1; d <= 1; d += 2) { var ln = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, SEG_LEN), laneMat); ln.position.set(d * 1.15, 0.02, 0); g.add(ln); }
+    // keresztcsíkok
+    for (var k = -1; k <= 1; k++) { var st = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.05, 0.12), railMat); st.position.set(0, 0.02, k * 12); g.add(st); }
+    g.position.z = -si * SEG_LEN;
+    scene.add(g); segs.push(g);
+  }
+  /* csillagok */
+  (function () {
+    var n = 500, pos = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 160; pos[i * 3 + 1] = 4 + Math.random() * 70; pos[i * 3 + 2] = -120 + Math.random() * 160; }
+    var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(gg, new THREE.PointsMaterial({ color: 0xbfd6ff, size: 0.7, transparent: true, opacity: 0.9, fog: false })));
+  })();
+
+  /* golyó */
+  var BALL_R = 0.6;
+  var ballMat = new THREE.MeshStandardMaterial({ color: 0x7ff0ff, emissive: 0x2aa8ff, emissiveIntensity: 0.8, roughness: 0.2, metalness: 0.5 });
+  var ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), ballMat); ball.castShadow = true; scene.add(ball);
+  var ballRing = new THREE.Mesh(new THREE.TorusGeometry(BALL_R + 0.22, 0.06, 8, 32), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xb28bff, emissiveIntensity: 1.5 }));
+  scene.add(ballRing);
+  var ballLight = new THREE.PointLight(0x7ff0ff, 1.4, 10); scene.add(ballLight);
+  var shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.7, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }));
+  shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.03; scene.add(shadowBlob);
+
+  /* részecskék */
+  var PMAX = 300;
+  var pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3), pBase = new Float32Array(PMAX * 3), pVel = new Float32Array(PMAX * 3), pLife = new Float32Array(PMAX), pMaxL = new Float32Array(PMAX);
+  var pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  var points = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.28, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+  points.frustumCulled = false; scene.add(points);
+  var pNext = 0;
+  for (var pi = 0; pi < PMAX; pi++) { pPos[pi * 3 + 1] = -999; pLife[pi] = 0; }
+  function spawnP(x, y, z, vx, vy, vz, r, g, b, life) {
+    var i = pNext; pNext = (pNext + 1) % PMAX;
+    pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z; pVel[i * 3] = vx; pVel[i * 3 + 1] = vy; pVel[i * 3 + 2] = vz;
+    pBase[i * 3] = r; pBase[i * 3 + 1] = g; pBase[i * 3 + 2] = b; pCol[i * 3] = r; pCol[i * 3 + 1] = g; pCol[i * 3 + 2] = b;
+    pLife[i] = life; pMaxL[i] = life;
+  }
+  function burst(x, y, z, n, r, g, b, spd, life, up) {
+    for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, e = Math.random() * Math.PI - Math.PI / 2, v = spd * (0.35 + Math.random() * 0.65); spawnP(x, y, z, Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v + (up || 1.5), Math.sin(a) * Math.cos(e) * v, r, g, b, life * (0.6 + Math.random() * 0.5)); }
+  }
+  function updateP(dt, scroll) {
+    for (var i = 0; i < PMAX; i++) {
+      if (pLife[i] <= 0) continue;
+      pLife[i] -= dt;
+      if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; pCol[i * 3] = pCol[i * 3 + 1] = pCol[i * 3 + 2] = 0; continue; }
+      pVel[i * 3 + 1] -= 5 * dt;
+      pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += (pVel[i * 3 + 2] + scroll) * dt;
+      if (pPos[i * 3 + 1] < 0.05) { pPos[i * 3 + 1] = 0.05; pVel[i * 3 + 1] *= -0.35; }
+      var k = Math.max(0, pLife[i] / pMaxL[i]);
+      pCol[i * 3] = pBase[i * 3] * k; pCol[i * 3 + 1] = pBase[i * 3 + 1] * k; pCol[i * 3 + 2] = pBase[i * 3 + 2] * k;
+    }
+    pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+  }
+
+  /* ---------- állapot ---------- */
+  var G = { state: 'menu', score: 0, level: 1, health: 3, dist: 0, speed: 14, coins: 0, lane: 1, laneX: 0, y: BALL_R, vy: 0, onGround: true, inv: 0, shake: 0, flash: 0, t: 0, objects: [], nextSpawn: 26, menuScroll: 0 };
+  var keys = {};
+  var obGeo = { block: new THREE.BoxGeometry(1.9, 1.5, 1.5), wall: new THREE.BoxGeometry(1.9, 3.2, 1.2), coin: new THREE.TorusGeometry(0.42, 0.14, 10, 24) };
+  var obMat = {
+    block: new THREE.MeshStandardMaterial({ color: 0xff6b8a, emissive: 0xff2244, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.35 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0xff8c42, emissive: 0xff5a1f, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.35 }),
+    coin: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffa500, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.7 })
+  };
+
+  function syncHud() {
+    document.getElementById('score').textContent = G.score;
+    document.getElementById('level').textContent = G.level;
+    document.getElementById('dist').textContent = Math.floor(G.dist) + ' m';
+    var h = ''; for (var i = 0; i < 3; i++) h += '<span class="heart' + (i < G.health ? '' : ' off') + '"></span>';
+    document.getElementById('hearts').innerHTML = h;
+  }
+  function show(id, on) { document.getElementById(id).classList[on ? 'remove' : 'add']('hide'); }
+
+  function clearObjects() { for (var i = 0; i < G.objects.length; i++) scene.remove(G.objects[i].mesh); G.objects = []; }
+  function reset() {
+    clearObjects();
+    G.score = 0; G.level = 1; G.health = 3; G.dist = 0; G.speed = 14; G.coins = 0; G.lane = 1; G.laneX = 0; G.y = BALL_R; G.vy = 0; G.onGround = true; G.inv = 0; G.shake = 0; G.flash = 0; G.nextSpawn = 22;
+    syncHud();
+  }
+  function start() {
+    resumeAudio(); reset(); G.state = 'playing';
+    show('ovStart', false); show('ovOver', false); show('ovPause', false);
+    sfxLevel();
+  }
+  function pause() { if (G.state !== 'playing') return; G.state = 'paused'; show('ovPause', true); }
+  function resume() { if (G.state !== 'paused') return; G.state = 'playing'; show('ovPause', false); resumeAudio(); }
+  function gameOver() {
+    G.state = 'over';
+    if (G.score > best) { best = G.score; store.set('best', best); }
+    document.getElementById('finalScore').textContent = G.score;
+    document.getElementById('overMsg').textContent = 'Rekord: ' + best + ' · Táv: ' + Math.floor(G.dist) + ' m · Korong: ' + G.coins + ' · Szint: ' + G.level;
+    show('ovOver', true); sfxOver();
+    if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+  }
+  function moveLane(d) {
+    if (G.state !== 'playing') return;
+    var nl = Math.max(0, Math.min(2, G.lane + d));
+    if (nl !== G.lane) { G.lane = nl; sfxLane(); }
+  }
+  function jump() {
+    if (G.state !== 'playing') return;
+    if (G.onGround) { G.vy = 10.6; G.onGround = false; sfxJump(); burst(G.laneX, 0.15, 0, 10, 0.4, 0.85, 1.0, 2.4, 0.4, 1.2); }
+  }
+  function spawnPattern() {
+    var lv = G.level;
+    var free = Math.floor(Math.random() * 3);
+    var n = Math.min(2, 1 + (Math.random() < 0.25 + lv * 0.05 ? 1 : 0));
+    var placed = 0;
+    for (var lane = 0; lane < 3 && placed < n; lane++) {
+      if (lane === free) continue;
+      if (Math.random() < 0.85) {
+        var isWall = Math.random() < 0.35;
+        var m = new THREE.Mesh(isWall ? obGeo.wall : obGeo.block, isWall ? obMat.wall : obMat.block);
+        m.castShadow = true; m.position.set(LANES[lane], isWall ? 1.6 : 0.75, -70);
+        scene.add(m);
+        G.objects.push({ kind: isWall ? 'wall' : 'block', mesh: m, lane: lane, x: LANES[lane], h: isWall ? 3.2 : 1.5, w: 1.9, hit: false });
+        placed++;
+      }
+    }
+    // korongok
+    var coins = Math.floor(Math.random() * 4) + 1;
+    var z0 = -74 - Math.random() * 10;
+    for (var c = 0; c < coins; c++) {
+      var cm = new THREE.Mesh(obGeo.coin, obMat.coin); cm.position.set(LANES[free], 1.05, z0 - c * 2.2); cm.rotation.y = Math.PI / 2; scene.add(cm);
+      G.objects.push({ kind: 'coin', mesh: cm, lane: free, x: LANES[free], h: 1.6, w: 0.8, got: false });
+    }
+    if (Math.random() < 0.3 + lv * 0.03) {
+      var l2 = (free + 1) % 3;
+      for (var c2 = 0; c2 < 3; c2++) { var cm2 = new THREE.Mesh(obGeo.coin, obMat.coin); cm2.position.set(LANES[l2], 2.7, z0 - c2 * 2.2); cm2.rotation.y = Math.PI / 2; scene.add(cm2); G.objects.push({ kind: 'coin', mesh: cm2, lane: l2, x: LANES[l2], h: 3.2, w: 0.8, got: false, high: true }); }
+    }
+  }
+  function hit(obj) {
+    if (G.inv > 0 || G.state !== 'playing') return;
+    G.health--; G.inv = 1.5; G.shake = 0.55; G.flash = 0.5; G.speed = Math.max(11, G.speed * 0.8);
+    burst(G.laneX, G.y, 0, 34, 1.0, 0.4, 0.5, 6, 0.8, 2.4);
+    sfxHit(); if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+    syncHud();
+    if (G.health <= 0) gameOver();
+  }
+
+  function update(dt) {
+    G.t += dt;
+    if (G.inv > 0) G.inv -= dt;
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2.2);
+    if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.8);
+    G.speed = Math.min(36, G.speed + dt * 0.38);
+    var sp = G.speed * (G.inv > 1.15 ? 0.45 : 1);
+    var scroll = sp * dt;
+    G.dist += scroll;
+    G.score = Math.floor(G.dist) + G.coins * 10;
+    var nl = 1 + Math.floor(G.dist / 300);
+    if (nl > G.level) { G.level = nl; G.flash = 0.45; sfxLevel(); burst(G.laneX, 1.2, -2, 46, 1.0, 0.85, 0.4, 7, 1.0, 3); syncHud(); }
+    // sávváltás sima mozgás
+    G.laneX += (LANES[G.lane] - G.laneX) * Math.min(1, dt * 14);
+    // ugrás
+    if (!G.onGround) {
+      G.vy -= 28 * dt; G.y += G.vy * dt;
+      if (G.y <= BALL_R) { G.y = BALL_R; G.vy = 0; G.onGround = true; burst(G.laneX, 0.15, 0, 8, 0.5, 0.9, 1.0, 2.2, 0.35, 1.0); }
+    }
+    // golyó pozíció + forgás
+    ball.position.set(G.laneX, G.y, 0); ball.rotation.x -= sp * dt / BALL_R;
+    ballRing.position.copy(ball.position); ballRing.rotation.z += dt * 2; ballRing.rotation.x += dt * 1.3;
+    ballLight.position.set(G.laneX, G.y + 0.4, 1.2);
+    shadowBlob.position.set(G.laneX, 0.04, 0); var sh = Math.max(0.25, 1 - (G.y - BALL_R) * 0.35); shadowBlob.scale.set(sh, sh, 1); shadowBlob.material.opacity = 0.35 * sh;
+    // pálya csúszás
+    for (var s = 0; s < segs.length; s++) {
+      segs[s].position.z += scroll;
+      if (segs[s].position.z > SEG_LEN) segs[s].position.z -= SEG_LEN * SEG_N;
+    }
+    // nyom részecske
+    if (G.onGround && Math.random() < 0.8) spawnP(G.laneX + (Math.random() - 0.5) * 0.7, 0.12, 0.5, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), -2 - Math.random() * 2, 0.4, 0.8, 1.0, 0.45);
+    // objektumok
+    for (var i = G.objects.length - 1; i >= 0; i--) {
+      var o = G.objects[i]; o.mesh.position.z += scroll;
+      if (o.kind === 'coin') { o.mesh.rotation.z += dt * 4; o.mesh.position.y = (o.high ? 2.7 : 1.05) + Math.sin(G.t * 4 + o.mesh.position.z) * 0.12; }
+      if (o.mesh.position.z > 12) { scene.remove(o.mesh); G.objects.splice(i, 1); continue; }
+      var dz = Math.abs(o.mesh.position.z - 0);
+      if (o.kind === 'coin') {
+        if (!o.got && dz < 0.9 && Math.abs(o.x - G.laneX) < 1.15 && G.y < o.h + 0.5) {
+          o.got = true; G.coins++; G.score += 10; sfxCoin();
+          burst(o.x, o.mesh.position.y, 0, 14, 1.0, 0.82, 0.4, 3.6, 0.5, 1.6);
+          scene.remove(o.mesh); G.objects.splice(i, 1);
+        }
+        continue;
+      }
+      if (!o.hit && dz < 1.0 && Math.abs(o.x - G.laneX) < (o.w + 1.1) / 2) {
+        // a golyó alja (y - r) és az akadály teteje
+        if (G.y - BALL_R < o.h - 0.12) { o.hit = true; hit(o); if (G.state !== 'playing') return; }
+      }
+    }
+    // új akadálysor
+    G.nextSpawn -= scroll;
+    if (G.nextSpawn <= 0) {
+      spawnPattern();
+      G.nextSpawn = Math.max(16, 30 - G.level * 1.1) + Math.random() * 10;
+    }
+    l1.position.z += scroll * 0.9; if (l1.position.z > 20) l1.position.z -= 60;
+    l2.position.z += scroll * 0.9; if (l2.position.z > 20) l2.position.z -= 60;
+    sun.target.position.set(G.laneX, 0, -8); sun.position.set(G.laneX + 6, 16, 4);
+  }
+  function updateCamera(dt) {
+    if (G.state === 'menu' || G.state === 'over') {
+      G.menuScroll += dt * 12;
+      for (var s = 0; s < segs.length; s++) { segs[s].position.z += dt * 12; if (segs[s].position.z > SEG_LEN) segs[s].position.z -= SEG_LEN * SEG_N; }
+      camera.position.lerp(new THREE.Vector3(Math.sin(G.t * 0.5) * 2.4, 5.6, 10.2), Math.min(1, dt * 2));
+      camera.lookAt(0, 1.2, -10);
+      ball.position.set(0, BALL_R, 0); ball.rotation.x -= dt * 12 / BALL_R; ballRing.position.copy(ball.position); ballRing.rotation.z += dt * 2; shadowBlob.position.set(0, 0.04, 0); ballLight.position.set(0, 1, 1.2);
+      return;
+    }
+    var want = new THREE.Vector3(G.laneX * 0.55, 5.3 + Math.max(0, G.y - BALL_R) * 0.25, 9.4);
+    camera.position.lerp(want, Math.min(1, dt * 6));
+    camera.lookAt(G.laneX * 0.7, 1.0 + Math.max(0, G.y - BALL_R) * 0.2, -9);
+    if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake * 0.7; }
+  }
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var scroll = 0;
+    if (G.state === 'playing') { update(dt); scroll = G.speed * dt; }
+    else G.t += dt * 0.4;
+    updateP(dt, scroll);
+    updateCamera(dt);
+    var blink = G.inv > 0 && Math.floor(G.t * 16) % 2 === 0;
+    ball.visible = !blink; ballRing.visible = !blink;
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  syncHud();
+
+  /* ---------- bemenet ---------- */
+  window.addEventListener('keydown', function (ev) {
+    keys[ev.code] = true;
+    if (ev.code === 'Space' || ev.code === 'ArrowUp') { ev.preventDefault(); jump(); }
+    if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') moveLane(-1);
+    if (ev.code === 'ArrowRight' || ev.code === 'KeyD') moveLane(1);
+    if (ev.code === 'KeyP' || ev.code === 'Escape') { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); }
+    if (ev.code === 'Enter') { if (G.state === 'menu' || G.state === 'over') start(); }
+  });
+  window.addEventListener('keyup', function (ev) { keys[ev.code] = false; });
+  // érintés: húzás vízszintesen = sávváltás, felfelé / koppintás = ugrás
+  var sw = null;
+  cvs.addEventListener('pointerdown', function (ev) { resumeAudio(); sw = { x: ev.clientX, y: ev.clientY, t: performance.now(), used: false }; });
+  cvs.addEventListener('pointermove', function (ev) {
+    if (!sw || sw.used) return;
+    var dx = ev.clientX - sw.x, dy = ev.clientY - sw.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { moveLane(dx > 0 ? 1 : -1); sw.used = true; }
+    else if (dy < -46) { jump(); sw.used = true; }
+  });
+  cvs.addEventListener('pointerup', function (ev) {
+    if (!sw) return; var dx = ev.clientX - sw.x, dy = ev.clientY - sw.y;
+    if (!sw.used && Math.hypot(dx, dy) < 18 && performance.now() - sw.t < 350) jump();
+    sw = null;
+  });
+  function bindTap(id, fn) {
+    var el = document.getElementById(id);
+    el.addEventListener('pointerdown', function (ev) { ev.preventDefault(); el.classList.add('down'); resumeAudio(); fn(); });
+    var up = function () { el.classList.remove('down'); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  }
+  bindTap('tLeft', function () { moveLane(-1); });
+  bindTap('tRight', function () { moveLane(1); });
+  bindTap('tJump', jump);
+  document.getElementById('btnStart').addEventListener('click', start);
+  document.getElementById('btnAgain').addEventListener('click', start);
+  document.getElementById('btnResume').addEventListener('click', resume);
+  document.getElementById('btnPause').addEventListener('click', function () { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); });
+  document.getElementById('btnSound').addEventListener('click', function () { muted = !muted; store.set('muted', muted); this.textContent = muted ? '🔇' : '🔊'; if (!muted) resumeAudio(); });
+  document.getElementById('btnSound').textContent = muted ? '🔇' : '🔊';
+  window.addEventListener('blur', function () { if (G.state === 'playing') pause(); });
+
+  window.__game = {
+    title: TITLE, ready: true, start: start, pause: pause, resume: resume, restart: start,
+    get state() { return G.state; }, get score() { return G.score; }, get level() { return G.level; }, get health() { return G.health; },
+    get best() { return best; }, get dist() { return Math.floor(G.dist); }, get speed() { return Math.round(G.speed * 10) / 10; }, get coins() { return G.coins; },
+    get objects() { return G.objects.length; }, get lane() { return G.lane; },
+    debug: { left: function () { moveLane(-1); }, right: function () { moveLane(1); }, jump: jump, y: function () { return G.y; } }
+  };
+})();
+</script>
+</body>
+</html>
