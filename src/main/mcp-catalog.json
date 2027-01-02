@@ -1,0 +1,6348 @@
+{
+ "generatedAt": "2026-12-27T23:37:39.004Z",
+ "source": "registry.modelcontextprotocol.io",
+ "note": "A bejegyzések a hivatalos MCP Registryből és kézi válogatásból származnak. A „Kész” állapotúakat ez az app ténylegesen elindította és csatlakozott hozzájuk (lásd mcp-catalog-verified.json); a többit a katalógus valós állapota szerint jelöljük (kulcs kell, Docker kell, távoli – OAuth/kulcs, nem ellenőrzött).",
+ "entries": [
+  {
+   "id": "manual/context7",
+   "name": "upstash/context7",
+   "title": "Context7 (dokumentáció kereső)",
+   "description": "Naprakész könyvtár- és keretrendszer-dokumentáció keresése és olvasása (Upstash Context7). API-kulcs nélkül is működik, kulccsal nagyobb lekérdezési keret.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@upstash/context7-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CONTEXT7_API_KEY",
+     "description": "Context7 API kulcs (opcionális, nagyobb lekérdezési keret)",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "category": "keresés és tudás",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (2 eszköz: könyvtár-azonosítás és dokumentáció lekérdezés). API-kulcs nélkül is működik."
+  },
+  {
+   "id": "manual/chrome-devtools",
+   "name": "ChromeDevTools/chrome-devtools-mcp",
+   "title": "Chrome DevTools",
+   "description": "Chrome böngésző vezérlése és hibakeresése: navigálás, kattintás, hálózat, konzol, teljesítmény, képernyőkép. Chrome szükséges a gépen.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "chrome-devtools-mcp@latest"
+   ],
+   "env": [],
+   "category": "AI és adat",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (38 eszköz). A böngésző vezérléséhez a gépen telepített Chrome kell; eszközlistája Chrome nélkül is betölt."
+  },
+  {
+   "id": "manual/wikipedia",
+   "name": "wikipedia-mcp",
+   "title": "Wikipédia",
+   "description": "Wikipédia-keresés és szócikkek olvasása több nyelven, API-kulcs nélkül.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "wikipedia-mcp@latest"
+   ],
+   "env": [],
+   "category": "keresés és tudás",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (2 eszköz: keresés és szócikk-olvasás). API-kulcs nem kell."
+  },
+  {
+   "id": "io.github.microsoft/playwright-mcp",
+   "name": "io.github.microsoft/playwright-mcp",
+   "title": "Playwright (Microsoft)",
+   "description": "Playwright Tools for MCP",
+   "version": "0.0.86",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@playwright/mcp@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-18",
+   "curated": true,
+   "verified": true,
+   "note": "Böngészőautomatizálás: navigálás, kattintás, gépelés, képernyőkép. Alapértelmezett MCP."
+  },
+  {
+   "id": "com.cloudflare.mcp/mcp",
+   "name": "com.cloudflare.mcp/mcp",
+   "title": "Cloudflare",
+   "description": "Cloudflare MCP servers",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://docs.mcp.cloudflare.com/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2025-09-16",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.supabase/mcp",
+   "name": "com.supabase/mcp",
+   "title": "Supabase",
+   "description": "MCP server for interacting with the Supabase platform",
+   "version": "0.23.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@supabase/mcp-server-supabase@latest"
+   ],
+   "env": [
+    {
+     "name": "SUPABASE_ACCESS_TOKEN",
+     "description": "Personal access token for Supabase API",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://supabase.com/mcp",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-12-23",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.notion/mcp",
+   "name": "com.notion/mcp",
+   "title": "Notion",
+   "description": "Notion's official MCP server: search, read, and update your Notion workspace from AI tools.",
+   "version": "1.2.0",
+   "transport": "http",
+   "url": "https://mcp.notion.com/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-30",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.atlassian/atlassian-mcp-server",
+   "name": "com.atlassian/atlassian-mcp-server",
+   "title": "Atlassian (Jira, Confluence)",
+   "description": "Connect to Atlassian Jira, Confluence, Loom, and more to search, create, and manage your work.",
+   "version": "2.0.0",
+   "transport": "http",
+   "url": "https://mcp.atlassian.com/v2/mcp",
+   "headers": [],
+   "website": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-09-09",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.figma.mcp/mcp",
+   "name": "com.figma.mcp/mcp",
+   "title": "Figma",
+   "description": "The Figma MCP server brings Figma design context directly into your AI workflow.",
+   "version": "1.0.3",
+   "transport": "http",
+   "url": "https://mcp.figma.com/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2025-10-16",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "app.linear/linear",
+   "name": "app.linear/linear",
+   "title": "Linear",
+   "description": "Find and manage issues, projects, and documents in your Linear workspace.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://mcp.linear.app/mcp",
+   "headers": [],
+   "website": "https://linear.app",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-10-22",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.stripe/mcp",
+   "name": "com.stripe/mcp",
+   "title": "Stripe",
+   "description": "MCP server integrating with Stripe - tools for customers, products, payments, and more.",
+   "version": "0.2.4",
+   "transport": "http",
+   "url": "https://mcp.stripe.com",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2025-10-28",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "com.neon/mcp",
+   "name": "com.neon/mcp",
+   "title": "Neon (Postgres)",
+   "description": "Official Neon MCP server for managing Neon projects and Lakebase Postgres databases.",
+   "version": "2.0.0",
+   "transport": "http",
+   "url": "https://mcp.neon.tech/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Optional Bearer token with a Neon API key.",
+     "secret": true
+    },
+    {
+     "name": "x-read-only",
+     "description": "Optional header to enable read-only mode for tool filtering.",
+     "secret": true
+    }
+   ],
+   "website": "https://neon.com/docs/ai/neon-mcp-server",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-11-05",
+   "curated": true,
+   "verified": false,
+   "note": ""
+  },
+  {
+   "id": "manual/filesystem",
+   "name": "modelcontextprotocol/filesystem",
+   "title": "Fájlrendszer",
+   "description": "Fájlok és mappák olvasása, írása, keresése a megadott mappákban.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@modelcontextprotocol/server-filesystem@latest",
+    "{{MAPPÁK}}"
+   ],
+   "env": [],
+   "category": "helyi eszközök",
+   "curated": true,
+   "source": "manual",
+   "note": "Add meg, mely mappákhoz férhet hozzá a szerver (soronként egy útvonal, pl. C:\\\\TreeAI-Data). Kipróbálva ebben az appban (18 eszköz).",
+   "placeholders": [
+    {
+     "name": "MAPPÁK",
+     "label": "Engedélyezett mappák",
+     "required": true,
+     "hint": "Soronként egy mappa útvonala, pl. C:\\TreeAI-Data"
+    }
+   ],
+   "verified": true
+  },
+  {
+   "id": "manual/github",
+   "name": "github/github-mcp-server",
+   "title": "GitHub",
+   "description": "A GitHub hivatalos MCP szervere: repók, issue-k, pull requestek, kód keresése (Docker szükséges).",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "GITHUB_PERSONAL_ACCESS_TOKEN",
+    "ghcr.io/github/github-mcp-server"
+   ],
+   "env": [
+    {
+     "name": "GITHUB_PERSONAL_ACCESS_TOKEN",
+     "description": "GitHub személyes hozzáférési token (repo, read:org jogokkal)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "category": "fejlesztés",
+   "curated": true,
+   "source": "manual",
+   "note": "Docker szükséges. Token helyett a GitHub beépített „remote” végpontja is használható kézi MCP-ként: https://api.githubcopilot.com/mcp/ (Authorization: Bearer <token>)."
+  },
+  {
+   "id": "manual/memory",
+   "name": "modelcontextprotocol/memory",
+   "title": "Memória (tudásgráf)",
+   "description": "Tartós tudásgráf-memória az ügynök számára.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@modelcontextprotocol/server-memory@latest"
+   ],
+   "env": [],
+   "category": "keresés és tudás",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (9 eszköz)."
+  },
+  {
+   "id": "manual/sequential-thinking",
+   "name": "modelcontextprotocol/sequential-thinking",
+   "title": "Lépésenkénti gondolkodás",
+   "description": "Strukturált, lépésenkénti problémamegoldó napló.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@modelcontextprotocol/server-sequential-thinking@latest"
+   ],
+   "env": [],
+   "category": "AI és adat",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (1 eszköz)."
+  },
+  {
+   "id": "manual/everything",
+   "name": "modelcontextprotocol/everything",
+   "title": "Everything (MCP teszt)",
+   "description": "A hivatalos MCP teszt-szerver: eszközök, erőforrások, promptok kipróbálásához.",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@modelcontextprotocol/server-everything@latest"
+   ],
+   "env": [],
+   "category": "fejlesztés",
+   "curated": true,
+   "source": "manual",
+   "verified": true,
+   "note": "Kipróbálva ebben az appban (16 eszköz)."
+  },
+  {
+   "id": "ai.achromat/mcp-server",
+   "name": "ai.achromat/mcp-server",
+   "title": "Achromat Machine Operational Memory",
+   "description": "Recall and calibrate policy-compliant tool-call arguments before execution. Does not run the tool.",
+   "version": "0.1.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@achromat-ai/mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "ACHROMAT_AGENT_KEY_FILE",
+     "description": "Path of the agent's Ed25519 private key (unencrypted PKCS#8 PEM). Created on first use if the file does not exist.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "ACHROMAT_BASE_URL",
+     "description": "Service origin. Must be https (plain http is accepted only for localhost).",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "ACHROMAT_REF",
+     "description": "Optional attribution tag (1 to 32 characters from a-z, 0-9, _ and -) sent as ?ref= on registration calls and on recall requests made without an identity. An inv",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://achromat.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-21"
+  },
+  {
+   "id": "ai.agentutility/mcp-browser-workflow",
+   "name": "ai.agentutility/mcp-browser-workflow",
+   "title": "AgentUtility Browser Workflow",
+   "description": "MCP server for the @agentutility browser-workflow cluster — pay-per-call x402 tools, no API keys…",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@agentutility/mcp-browser-workflow@latest"
+   ],
+   "env": [],
+   "website": "https://mcp.agentutility.ai/browser-workflow/",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-07-14"
+  },
+  {
+   "id": "ai.agentutility/mcp-edge-finance",
+   "name": "ai.agentutility/mcp-edge-finance",
+   "title": "AgentUtility Edge Finance",
+   "description": "MCP server for the @agentutility edge-finance cluster — pay-per-call x402 tools, no API keys, USDC…",
+   "version": "0.18.8",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@agentutility/mcp-edge-finance@latest"
+   ],
+   "env": [],
+   "website": "https://mcp.agentutility.ai/edge-finance/",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-07-14"
+  },
+  {
+   "id": "ai.agentutility/mcp-web-probe",
+   "name": "ai.agentutility/mcp-web-probe",
+   "title": "AgentUtility Web Probe",
+   "description": "MCP server for the @agentutility web-probe cluster — pay-per-call x402 tools, no API keys, USDC on…",
+   "version": "0.32.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@agentutility/mcp-web-probe@latest"
+   ],
+   "env": [],
+   "website": "https://mcp.agentutility.ai/web-probe/",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-07-14"
+  },
+  {
+   "id": "ai.autonomad/travel",
+   "name": "ai.autonomad/travel",
+   "title": "travel",
+   "description": "Flights and hotels booked in one checkout; tours, events and dining to plan; group trips.",
+   "version": "1.6.9",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "autonomad-travel@latest"
+   ],
+   "env": [
+    {
+     "name": "AUTONOMAD_API_URL",
+     "description": "Autonomad API base URL. Defaults to production.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "AUTONOMAD_AGENT_MODE",
+     "description": "Set to 'true' to expose autonomous-agent tools (register_agent, DID-based booking). Default human mode is for Claude/ChatGPT users.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://www.autonomad.ai",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-05"
+  },
+  {
+   "id": "ai.boxfor/boxfor",
+   "name": "ai.boxfor/boxfor",
+   "title": "boxfor — 26-Tool MCP Server for Ubuntu 24.04 Linux VMs & Instant HTTPS",
+   "description": "26-tool MCP server for Ubuntu 24.04 Linux VMs and zero-signup HTTPS/WSS app deployment.",
+   "version": "1.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "boxfor@latest"
+   ],
+   "env": [],
+   "website": "https://boxfor.ai",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-25"
+  },
+  {
+   "id": "ai.buzzsearch/mcp",
+   "name": "ai.buzzsearch/mcp",
+   "title": "BuzzSearch",
+   "description": "Search Reddit, TikTok, YouTube, and Facebook comments for exact customer quotes for ad copy.",
+   "version": "1.1.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "buzzsearch-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "BUZZSEARCH_API_KEY",
+     "description": "API key from BuzzSearch Settings, API tab",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://buzzsearch.ai/mcp",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-11-17"
+  },
+  {
+   "id": "ai.callmcp/server",
+   "name": "ai.callmcp/server",
+   "title": "CallMCP — Phone Call MCP Server",
+   "description": "Phone call MCP server: AI agents place and answer real calls, text, email and WhatsApp via KaiCalls.",
+   "version": "0.1.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@callmcp/server@latest"
+   ],
+   "env": [
+    {
+     "name": "CALLMCP_CONFIG",
+     "description": "Path to a callmcp.config.json file. Omit to configure entirely via env vars.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "CALLMCP_DEFAULT_DRIVER",
+     "description": "driver_id routed to when a tool call omits `driver` (e.g. kaicalls, dograh, twilio_openai).",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://callmcp.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-22"
+  },
+  {
+   "id": "ai.chainhilt/wallet",
+   "name": "ai.chainhilt/wallet",
+   "title": "ChainHilt Wallet",
+   "description": "MCP wallet for AI agents to swap, bridge and trade Hyperliquid and Polymarket via the ChainHilt API",
+   "version": "0.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "chainhilt@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://chainhilt.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "ai.clawfetch/mcp",
+   "name": "ai.clawfetch/mcp",
+   "title": "mcp",
+   "description": "Web intelligence for AI agents: fetch, render, extract, research. x402 micropayments, no API keys.",
+   "version": "0.4.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@clawfetch/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CLAWFETCH_PRIVATE_KEY",
+     "description": "EVM private key for a Base wallet holding USDC (pays x402 micropayments gaslessly)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "ai.clize/domains",
+   "name": "ai.clize/domains",
+   "title": "Agent Domains",
+   "description": "Domains your AI agent can buy, point and monitor, with four-layer health checks and alerts.",
+   "version": "0.35.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@clize/domains@latest",
+    "domains"
+   ],
+   "env": [],
+   "website": "https://clize.ai/domains/",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-09-03"
+  },
+  {
+   "id": "ai.clize/inbox",
+   "name": "ai.clize/inbox",
+   "title": "Agent Inbox",
+   "description": "A real email inbox for AI agents: human-approved sends, untrusted-by-default inbound.",
+   "version": "0.35.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@clize/inbox@latest",
+    "inbox"
+   ],
+   "env": [],
+   "website": "https://clize.ai/inbox/",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-09-03"
+  },
+  {
+   "id": "ai.counterparts/memory",
+   "name": "ai.counterparts/memory",
+   "title": "Counterparts",
+   "description": "Local-first memory for AI: it interprets, forgets on purpose, and keeps a self across sessions.",
+   "version": "0.3.47",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "counterparts@latest",
+    "counterparts-mcp"
+   ],
+   "env": [
+    {
+     "name": "COUNTERPARTS_DATA_DIR",
+     "description": "Where the memory lives. Default: ~/.counterparts/store.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "COUNTERPARTS_CONFIG",
+     "description": "The host configuration file. Default: ~/.counterparts/claude-code.json.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "COUNTERPARTS_UPDATE_CHECK",
+     "description": "Set to off to stop the daily npm version check.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://counterparts.ai",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-11-06"
+  },
+  {
+   "id": "ai.demomagic/interactive-video-guide",
+   "name": "ai.demomagic/interactive-video-guide",
+   "title": "DemoMagic",
+   "description": "Guides for making interactive videos & AI product demos that answer viewers' questions.",
+   "version": "0.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@demomagic/mcp@latest"
+   ],
+   "env": [],
+   "website": "https://demomagic.ai",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-06-18"
+  },
+  {
+   "id": "ai.dimensions/analytics-mcp",
+   "name": "ai.dimensions/analytics-mcp",
+   "title": "Dimensions Analytics",
+   "description": "Search and analyze Dimensions research data: publications, grants, researchers, patents, trials",
+   "version": "1.4.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@digital-science-dsl/dimensions-analytics-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "DIMENSIONS_API_KEY",
+     "description": "Dimensions API key (same key as the Dimensions DSL API)",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "DIMENSIONS_BASE_URL",
+     "description": "Dimensions API base URL. Required for custom instances, e.g. https://your-instance.dimensions.ai",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://github.com/digital-science/dimensions-analytics-mcp#readme",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-22"
+  },
+  {
+   "id": "ai.flydocs/flydocs",
+   "name": "ai.flydocs/flydocs",
+   "title": "FlyDocs",
+   "description": "Spec-driven development workflow: your agent works issues, sessions and the status lifecycle.",
+   "version": "1.3.49",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@flydocs/cli@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://www.flydocs.ai",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-17"
+  },
+  {
+   "id": "ai.intodns/scanner",
+   "name": "ai.intodns/scanner",
+   "title": "IntoDNS.ai DNS & Email Security Scanner",
+   "description": "DNS and email security: check SPF, DKIM, DMARC, DNSSEC, DANE and build the records. 45 tools.",
+   "version": "1.12.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "intodns-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://intodns.ai/mcp",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-23"
+  },
+  {
+   "id": "ai.kaiv/postgres",
+   "name": "ai.kaiv/postgres",
+   "title": "Kaiva Postgres MCP",
+   "description": "Read-only PostgreSQL MCP server. Drop-in replacement for the archived server-postgres.",
+   "version": "0.1.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@kaiva/postgres-mcp@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-12-07"
+  },
+  {
+   "id": "ai.keenable/web-search",
+   "name": "ai.keenable/web-search",
+   "title": "Keenable Web Search",
+   "description": "Live web search and clean-markdown page fetch over the Keenable web index.",
+   "version": "0.4.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@keenable/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "KEENABLE_API_KEY",
+     "description": "Optional Keenable API key. Keyless by default (rate-limited); a key lifts the hourly cap.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://docs.keenable.ai/mcp-server",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-02"
+  },
+  {
+   "id": "ai.knowdrive/knowdrive-mcp",
+   "name": "ai.knowdrive/knowdrive-mcp",
+   "title": "KnowDrive",
+   "description": "Private, multimodal knowledge store for agents: hybrid search with cited, provenance-backed results.",
+   "version": "0.1.8",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@knowdrive/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "KNOWDRIVE_API_KEY",
+     "description": "KnowDrive API key (kd_…). Mint one at https://knowdrive.ai/developer-keys, or let an agent onboard itself (see https://knowdrive.ai/llms.txt).",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "KNOWDRIVE_BASE_URL",
+     "description": "KnowDrive deployment to connect to. Defaults to https://knowdrive.ai.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://knowdrive.ai",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-11-10"
+  },
+  {
+   "id": "ai.law/lawyer-search",
+   "name": "ai.law/lawyer-search",
+   "title": "Law.AI — Lawyer Search",
+   "description": "Verified lawyer and attorney search, discovery, and matching for AI — 991K+ US profiles.",
+   "version": "0.2.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "lawai-mcp-server@latest"
+   ],
+   "env": [],
+   "website": "https://law.ai",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-05-29"
+  },
+  {
+   "id": "ai.llmintel/llmintel",
+   "name": "ai.llmintel/llmintel",
+   "title": "llmintel",
+   "description": "Check whether an LLM model id is deprecated, retiring, or retired, and what to migrate to.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@llmintel/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "LLMINTEL_API_KEY",
+     "description": "Optional. The catalog is public and needs no key; supplying one only raises the rate-limit budget.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "LLMINTEL_BASE_URL",
+     "description": "Optional. Override the catalog origin (defaults to https://llmintel.ai). Useful for self-hosted or staging deployments.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://llmintel.ai",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-07-28"
+  },
+  {
+   "id": "ai.llmintel/model-lifecycle",
+   "name": "ai.llmintel/model-lifecycle",
+   "title": "LLMIntel Model Lifecycle",
+   "description": "Check whether an LLM model id is deprecated, retiring, or retired, and what to migrate to.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@llmintel/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "LLMINTEL_API_KEY",
+     "description": "Optional. The catalog is public and needs no key; supplying one only raises the rate-limit budget.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "LLMINTEL_BASE_URL",
+     "description": "Optional. Override the catalog origin (defaults to https://llmintel.ai). Useful for self-hosted or staging deployments.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://llmintel.ai",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-07-28"
+  },
+  {
+   "id": "ai.mails/agent-email",
+   "name": "ai.mails/agent-email",
+   "title": "Mails.ai — Agent Email",
+   "description": "A real inbox for AI agents: send, receive and thread email, behind a prompt-injection firewall.",
+   "version": "0.7.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mailsai/mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "MAILS_API_KEY",
+     "description": "Your mails.ai API key. Use an mk_test_ key to run against the sandbox or an mk_live_ key to send real mail. Free key at https://mails.ai",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "MAILS_BASE_URL",
+     "description": "Override the API base URL. Defaults to the hosted mails.ai API; only needed for staging or self-hosted deployments.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://mails.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ai.makeaivideo/video-generator",
+   "name": "ai.makeaivideo/video-generator",
+   "title": "MakeAIVideo",
+   "description": "AI video generator: make TikTok, Reels and Shorts videos with voiceover and captions, and post them.",
+   "version": "1.7.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@makeaivideo/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MAKEAIVIDEO_API_KEY",
+     "description": "Your MakeAIVideo API key (mav_...), from https://app.makeaivideo.ai/developers",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://makeaivideo.ai/mcp",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-23"
+  },
+  {
+   "id": "ai.makerportal/compute",
+   "name": "ai.makerportal/compute",
+   "title": "MakerPortal compute",
+   "description": "Deterministic engineering solvers: biquad filter design, room eigenmodes, LLM VRAM fit.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@makerportal/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MAKERPORTAL_LICENSE_KEY",
+     "description": "Optional. Sent as an Authorization: Bearer header. The free tier needs no key and is the default.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "MAKERPORTAL_API_URL",
+     "description": "Optional. Override the endpoint (https://, or http:// on localhost only, for a dev server). Defaults to https://makerportal.ai/api/mcp.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://makerportal.ai/lab",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-09-04"
+  },
+  {
+   "id": "ai.momentic/momentic-web",
+   "name": "ai.momentic/momentic-web",
+   "title": "Momentic web testing",
+   "description": "Write, run, and debug browser tests in your repository with a coding agent.",
+   "version": "3.77.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "momentic@latest",
+    "mcp"
+   ],
+   "env": [
+    {
+     "name": "MOMENTIC_API_KEY",
+     "description": "Set this if you haven't signed in with the Momentic CLI as the same OS user.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://momentic.ai/docs/coding-agents/mcp-server",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "ai.mroffice/office",
+   "name": "ai.mroffice/office",
+   "title": "MR Office",
+   "description": "Create, open and edit documents, spreadsheets and PDFs in MR Office's editor, inline in chat.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "mroffice-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MROFFICE_MCP_DATA_DIR",
+     "description": "Folder where documents and their revisions are kept (default: a folder in the system temp directory)",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "MROFFICE_MCP_PORT",
+     "description": "Port of the local editor pages (default 3410)",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://mroffice.ai/developers/mcp",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "ai.perplexity/mcp-server",
+   "name": "ai.perplexity/mcp-server",
+   "title": "Perplexity API Platform",
+   "description": "Real-time web search, reasoning, and research through Perplexity's API",
+   "version": "1.5.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@perplexity-ai/mcp-server@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-25"
+  },
+  {
+   "id": "ai.proxyllm/proxyllm-mcp",
+   "name": "ai.proxyllm/proxyllm-mcp",
+   "title": "proxyllm-mcp",
+   "description": "OpenAI-compatible LLM gateway: models, savings math, key provisioning, autonomous email-OTP signup",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "proxyllm-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "PROXYLLM_ACCOUNT_TOKEN",
+     "description": "Optional sk_/rk_ account token for management tools. Create one autonomously via the proxyllm_signup tool or https://proxyllm.ai/auth.md",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "PROXYLLM_ROUTING_KEY",
+     "description": "Optional pllm_ routing key for key introspection and key-scoped model lists.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://proxyllm.ai/docs/api",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-07-15"
+  },
+  {
+   "id": "ai.rcll/fleet-memory",
+   "name": "ai.rcll/fleet-memory",
+   "title": "RCLL",
+   "description": "Self-hosted shared memory for a team of AI agents. Rooms, L0-L3 depth, no LLM on the read path.",
+   "version": "0.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "fleet-memory-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "FLEET_URL",
+     "description": "Base URL of the fleet-memory backend (self-hosted). Defaults to http://127.0.0.1:5100. The pre-rebrand name HINDSIGHT_URL is still read as a fallback.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "FLEET_BANK",
+     "description": "Default memory bank ID for retain/recall. The pre-rebrand variable MEMPALACE_BANK is still read as a fallback. Migrating from hindsight-mempalace-mcp? Set this ",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://rcll.ai",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-08-28"
+  },
+  {
+   "id": "ai.saymaker/saymaker-mcp",
+   "name": "ai.saymaker/saymaker-mcp",
+   "title": "saymaker-mcp",
+   "description": "Generate and edit AI images and video on SayMaker: Veo 3.1, Kling 3.0, Seedance 2.0, Nano Banana 2.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "saymaker-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://saymaker.ai",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-10-05"
+  },
+  {
+   "id": "ai.smartmemory/compose-mcp",
+   "name": "ai.smartmemory/compose-mcp",
+   "title": "Compose MCP",
+   "description": "Typed feature management for compose projects: roadmap, changelog, artifacts, journal.",
+   "version": "0.7.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@smartmemory/compose-mcp@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-29"
+  },
+  {
+   "id": "ai.smartmemory/stratum-mcp",
+   "name": "ai.smartmemory/stratum-mcp",
+   "title": "Stratum MCP",
+   "description": "Structured execution for coding agents: contracts, postconditions, gates, guardrails.",
+   "version": "0.7.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@smartmemory/stratum@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-29"
+  },
+  {
+   "id": "ai.suprsonic/b2b-email-enrichment",
+   "name": "ai.suprsonic/b2b-email-enrichment",
+   "title": "Suprsonic Enrich: B2B email, phone and company lookup",
+   "description": "B2B company enrichment, work email finder, SMTP email & phone verification, tech stack and WHOIS.",
+   "version": "0.3.9",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "SUPRSONIC_API_KEY",
+    "docker.io/suprsonicai/enrichment-mcp-server:0.3.9"
+   ],
+   "env": [
+    {
+     "name": "SUPRSONIC_API_KEY",
+     "description": "Your Suprsonic API key (25 free credits at https://suprsonic.ai/get-api-key)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "note": "Docker szükséges.",
+   "website": "https://suprsonic.ai/email-verifier",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ai.suprsonic/video-download-transcript",
+   "name": "ai.suprsonic/video-download-transcript",
+   "title": "Suprsonic Video: download, watch and transcribe",
+   "description": "Download, watch and transcribe YouTube, TikTok, Instagram, X and Facebook videos from a link.",
+   "version": "0.3.9",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "SUPRSONIC_API_KEY",
+    "docker.io/suprsonicai/video-mcp-server:0.3.9"
+   ],
+   "env": [
+    {
+     "name": "SUPRSONIC_API_KEY",
+     "description": "Your Suprsonic API key (25 free credits at https://suprsonic.ai/get-api-key)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "note": "Docker szükséges.",
+   "website": "https://suprsonic.ai/compare/video-download-mcp-server",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ai.suprsonic/web-search-scrape",
+   "name": "ai.suprsonic/web-search-scrape",
+   "title": "Suprsonic Web: search, scrape, screenshots and research",
+   "description": "Google search, Maps, anti-bot Markdown scraping, screenshots, site intel and cited web research.",
+   "version": "0.3.9",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "SUPRSONIC_API_KEY",
+    "docker.io/suprsonicai/web-mcp-server:0.3.9"
+   ],
+   "env": [
+    {
+     "name": "SUPRSONIC_API_KEY",
+     "description": "Your Suprsonic API key (25 free credits at https://suprsonic.ai/get-api-key)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "note": "Docker szükséges.",
+   "website": "https://suprsonic.ai/apis",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ai.textile-designer/mcp",
+   "name": "ai.textile-designer/mcp",
+   "title": "Textile Designer AI",
+   "description": "Textile design AI: print-ready upscaling, seamless repeats, colourways, screen separation.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@textile-designer-ai/mcp@latest"
+   ],
+   "env": [],
+   "website": "https://www.textile-designer.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "ai.thedesignagent/mcp",
+   "name": "ai.thedesignagent/mcp",
+   "title": "TheDesignAgent",
+   "description": "A design agent in your coding agent's loop: briefs each screen, reviews UX and visual quality.",
+   "version": "0.5.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@thedesignagent/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "THEDESIGNAGENT_API_KEY",
+     "description": "Your TheDesignAgent API key (starts with tda_)",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "CHROME_PATH",
+     "description": "Browser binary for Visual screenshots, if not found automatically",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://www.thedesignagent.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-06"
+  },
+  {
+   "id": "ai.usestring/web-access",
+   "name": "ai.usestring/web-access",
+   "title": "String Web Access",
+   "description": "Search the web, fetch any URL and map a site as clean, LLM-ready Markdown.",
+   "version": "1.6.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@usestring/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "STRING_AI_API_KEY",
+     "description": "Your String API key (get one at portal.usestring.ai). Without one, fetch and search run within a free daily allowance and the other tools are not listed.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://usestring.ai",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-11-27"
+  },
+  {
+   "id": "ai.verifox/email-verifier",
+   "name": "ai.verifox/email-verifier",
+   "title": "email-verifier",
+   "description": "Verify email deliverability & find business emails (single or bulk) via the Verifox API.",
+   "version": "1.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "verifox-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "VERIFOX_API_KEY",
+     "description": "Your Verifox API key (foxkey_...). Get 1,000 free credits at https://verifox.ai/dashboard/api",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://verifox.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-07-22"
+  },
+  {
+   "id": "ai.webhound/webhound",
+   "name": "ai.webhound/webhound",
+   "title": "Webhound",
+   "description": "Budgeted reports and datasets with Hound, Webhound's DeepSeek V4 Pro + GPT-5.4 research harness.",
+   "version": "0.5.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "webhound-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "WEBHOUND_KEY",
+     "description": "Your Webhound API key",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://www.webhound.ai",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-07-26"
+  },
+  {
+   "id": "app.cloudmindmaps/mindmaps",
+   "name": "app.cloudmindmaps/mindmaps",
+   "title": "mindmaps",
+   "description": "Create and read mind maps on CloudMindMaps from Claude and other AI assistants.",
+   "version": "1.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "cloudmindmaps-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CLOUDMINDMAPS_API_KEY",
+     "description": "Your CloudMindMaps API key. Generate one while signed in at https://cloudmindmaps.app (see the MCP setup guide).",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "CLOUDMINDMAPS_API_URL",
+     "description": "Base URL of the CloudMindMaps API. Defaults to https://cloudmindmaps.app.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://cloudmindmaps.app/mcp",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-07-07"
+  },
+  {
+   "id": "app.crawlio/crawlio-browser",
+   "name": "app.crawlio/crawlio-browser",
+   "title": "crawlio-browser",
+   "description": "Bridge a live Chrome browser to your agent: 150 tools for capture, extraction, and observation.",
+   "version": "1.11.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "crawlio-browser@latest"
+   ],
+   "env": [],
+   "website": "https://www.crawlio.app/browser-agent",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-08-10"
+  },
+  {
+   "id": "app.datatoll/google-ads-transparency",
+   "name": "app.datatoll/google-ads-transparency",
+   "title": "Google Ads Transparency MCP · Competitor Ad Creatives",
+   "description": "Search live competitor ad creatives & formats from Google Ads Transparency. Free 20/call.",
+   "version": "0.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "google-ads-transparency-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://datatoll.app/",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "app.datatoll/google-patents",
+   "name": "app.datatoll/google-patents",
+   "title": "Google Patents Search & Details MCP",
+   "description": "Search Google Patents for abstracts, claims, CPC codes and citations. Free 20 records/call.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "google-patents-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://datatoll.app/",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "app.datatoll/shopify-storefront",
+   "name": "app.datatoll/shopify-storefront",
+   "title": "Shopify Storefront MCP · Live Prices, Variants & Stock",
+   "description": "Extract live Shopify product prices, SKUs, discounts & stock status. Free 20/call.",
+   "version": "0.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "shopify-storefront-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://datatoll.app/",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "app.datatoll/telegram-public-channel",
+   "name": "app.datatoll/telegram-public-channel",
+   "title": "Telegram Public Channel Messages MCP",
+   "description": "Read public Telegram posts with timestamps, views, reactions and links. Free 20 posts/call.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "telegram-public-channel-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://datatoll.app/",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "app.datatoll/youtube-transcripts",
+   "name": "app.datatoll/youtube-transcripts",
+   "title": "YouTube Transcripts & Chapters MCP · Free Zero-Key",
+   "description": "Extract YouTube transcripts, millisecond timestamps & chapters. Free 20 calls/day.",
+   "version": "0.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "mcp-youtube-transcripts@latest"
+   ],
+   "env": [],
+   "website": "https://datatoll.app/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "app.lasers.guildcontrol/discord",
+   "name": "app.lasers.guildcontrol/discord",
+   "title": "GuildControl MCP",
+   "description": "Discord server management through MCP, with scoped access, reviewed changes, and verified outcomes",
+   "version": "3.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "guildctl@latest",
+    "serve",
+    "--config"
+   ],
+   "env": [
+    {
+     "name": "DISCORD_BOT_TOKEN",
+     "description": "Discord bot token sent only to fixed Discord REST and vetted Gateway origins",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://docs.guildcontrol.lasers.app",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-14"
+  },
+  {
+   "id": "app.llmaudit/llmaudit",
+   "name": "app.llmaudit/llmaudit",
+   "title": "LLM Audit",
+   "description": "Measure whether AI assistants actually recommend a brand, from measured answers.",
+   "version": "1.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "llmaudit-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://llmaudit.app",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-08-30"
+  },
+  {
+   "id": "app.mapexporter/mapexporter",
+   "name": "app.mapexporter/mapexporter",
+   "title": "MapExporter Google Maps",
+   "description": "Search Google Maps places, reviews, and public photos as JSON or CSV (hosted HTTP or npm).",
+   "version": "1.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "google-maps-scraper-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MAPEXPORTER_API_KEY",
+     "description": "MapExporter API key (starts with maps_) from https://mapexporter.app/dashboard/api/. Optional for tools/list; required for tools/call.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://mapexporter.app/google-maps-scraper-mcp/",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-08"
+  },
+  {
+   "id": "app.netlify.kitchen-pass/chef",
+   "name": "app.netlify.kitchen-pass/chef",
+   "title": "chef",
+   "description": "A head chef's verified answers as tools: scale recipes, fix cooking faults, swaps, yields and costs.",
+   "version": "0.4.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "kitchen-pass-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "KITCHEN_PASS_NETWORK",
+     "description": "base (real USDC) or base-sepolia (test USDC)",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "KITCHEN_PASS_PAYER_KEY_FILE",
+     "description": "Absolute path to your own wallet key file (mode 600); without it the server only quotes",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "KITCHEN_PASS_MAX_SPEND_PER_SESSION",
+     "description": "USD cap per session, default 0.10, at most 5",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "KITCHEN_PASS_MAX_SPEND_PER_DAY",
+     "description": "USD cap per day, default 0.50, at most 20",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-09"
+  },
+  {
+   "id": "app.vercel.kane-beam/beam",
+   "name": "app.vercel.kane-beam/beam",
+   "title": "beam",
+   "description": "Weighs Kane CLI verdicts against your app's own state, so coding agents catch false greens.",
+   "version": "0.1.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "kane-beam@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://kane-beam.vercel.app",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-26"
+  },
+  {
+   "id": "app.zcashswap/crypto-swap-no-kyc-mcp",
+   "name": "app.zcashswap/crypto-swap-no-kyc-mcp",
+   "title": "Crypto Swap No KYC",
+   "description": "No KYC crypto swap for agents: any pair among 600+ coins on 69 networks. Quote, swap and track.",
+   "version": "1.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "crypto-swap-no-kyc-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://zcashswap.app",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-08"
+  },
+  {
+   "id": "br.com.altiusanalytics/lagueco",
+   "name": "br.com.altiusanalytics/lagueco",
+   "title": "Lagueco",
+   "description": "CRM, funis, tarefas, relatórios e automações da Lagueco, plataforma para agências.",
+   "version": "0.2.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@altiusanalytics/lagueco-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "LAGUECO_API_KEY",
+     "description": "Chave da API da Lagueco (Integrações > Para desenvolvedores)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://altiusanalytics.com.br",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-11-27"
+  },
+  {
+   "id": "br.com.proxybox/proxybox-mcp",
+   "name": "br.com.proxybox/proxybox-mcp",
+   "title": "ProxyBox",
+   "description": "ProxyBox for AI agents: proxies, virtual numbers, SMS and WhatsApp (Brazil and Spain).",
+   "version": "0.10.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@proxybox/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "PROXYBOX_TOKEN",
+     "description": "ProxyBox API key (panel > API keys). A read-only key hides the write tools. Without any key the server starts with help only.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "PROXYBOX_SITE",
+     "description": "br = proxybox.com.br (Portuguese, BRL, pays from wallet). es = proxybox.es (Spanish, USD, checkout link for proxies).",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "PROXYBOX_LIMITE_GASTO",
+     "description": "Spending cap for purchases and renewals in this session (BRL on br, USD on es). 0 (default) = quote only.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "PROXYBOX_WHATSAPP_KEY",
+     "description": "Key of one WhatsApp instance (pbwa_...), only for the whatsapp_* tools.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://proxybox.com.br/docs/usar-proxybox-no-claude-cursor-mcp",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "capital.hove/read-only-local-mysql-mcp-server",
+   "name": "capital.hove/read-only-local-mysql-mcp-server",
+   "title": "read-only-local-mysql-mcp-server",
+   "description": "MCP server for read-only MySQL database queries in Claude Desktop",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hovecapital/read-only-mysql-mcp-server@latest"
+   ],
+   "env": [],
+   "website": "https://hove.capital",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-02-17"
+  },
+  {
+   "id": "capital.hove/read-only-local-postgres-mcp-server",
+   "name": "capital.hove/read-only-local-postgres-mcp-server",
+   "title": "read-only-local-postgres-mcp-server",
+   "description": "MCP server for read-only PostgreSQL database queries in Claude Desktop",
+   "version": "0.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hovecapital/read-only-postgres-mcp-server@latest"
+   ],
+   "env": [],
+   "website": "https://hove.capital",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-01-29"
+  },
+  {
+   "id": "cc.checkleaked/spotify-data",
+   "name": "cc.checkleaked/spotify-data",
+   "title": "Spotify Data",
+   "description": "Spotify play counts, monthly listeners, charts, artist stats, albums, playlists and ISRC lookup.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@checkleaked/spotify-api@latest",
+    "mcp"
+   ],
+   "env": [
+    {
+     "name": "SPOTIFY_API_KEY",
+     "description": "Your API key: a free trial or paid key from https://spotify.checkleaked.cc/pricing, or a RapidAPI key for spotify81 (free Basic plan).",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://spotify.checkleaked.cc",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "cc.cryptomarkets/exchange-listings",
+   "name": "cc.cryptomarkets/exchange-listings",
+   "title": "CryptoMarkets: exchange listings and delistings",
+   "description": "Crypto exchange listings, delistings, warnings and notices, history since 2017, new perps. No key.",
+   "version": "1.3.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "cryptomarkets-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CRYPTOMARKETS_API_KEY",
+     "description": "Optional free API key from https://cryptomarkets.cc/developers#key for fresher listings. Leave it out to use the open data.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://cryptomarkets.cc/developers",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "cc.sohomap/soho-houses-map",
+   "name": "cc.sohomap/soho-houses-map",
+   "title": "Soho Houses Map",
+   "description": "All 58 Soho Houses worldwide: locations, status, 2027 city plans, trips, nearby hotels, transfers.",
+   "version": "1.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "soho-houses@latest"
+   ],
+   "env": [],
+   "website": "https://sohomap.cc",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-13"
+  },
+  {
+   "id": "cloud.massdriver/mcp-server",
+   "name": "cloud.massdriver/mcp-server",
+   "title": "Massdriver",
+   "description": "Manage the Massdriver infrastructure platform: projects, environments, deployments, and more.",
+   "version": "0.2.1",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "MASSDRIVER_API_KEY",
+    "-e",
+    "MASSDRIVER_ORGANIZATION_ID",
+    "-e",
+    "MASSDRIVER_URL",
+    "docker.io/massdrivercloud/mcp-server:0.2.1"
+   ],
+   "env": [
+    {
+     "name": "MASSDRIVER_API_KEY",
+     "description": "Massdriver API key",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "MASSDRIVER_ORGANIZATION_ID",
+     "description": "Massdriver organization ID",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "MASSDRIVER_URL",
+     "description": "Massdriver API URL. Only needed for self-hosted Massdriver instances.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-24"
+  },
+  {
+   "id": "co.eazetech/website-security-audit",
+   "name": "co.eazetech/website-security-audit",
+   "title": "Website Security Audit",
+   "description": "Passive security audit of a public website: HTTPS, headers, cookies, TLS, DNS, email, security.txt",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@eazetech/website-security-audit-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://eazetech.co/tools/website-security-audit",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-16"
+  },
+  {
+   "id": "co.promptguard/security",
+   "name": "co.promptguard/security",
+   "title": "PromptGuard",
+   "description": "Scan prompts for injection attacks, redact PII, and audit LLM SDK usage from any MCP client",
+   "version": "1.2.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@promptguard/mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "PROMPTGUARD_API_KEY",
+     "description": "PromptGuard API key (starts with pg_live_)",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://promptguard.co",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-19"
+  },
+  {
+   "id": "com.8sheets/mcp",
+   "name": "com.8sheets/mcp",
+   "title": "8sheets",
+   "description": "Excel files for AI agents: open, read, fill, calculate and save xlsx, with no Excel or LibreOffice.",
+   "version": "1.12.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@8sheets/mcp@latest"
+   ],
+   "env": [],
+   "website": "https://8sheets.com/docs/ai-agents/",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "com.agenticfinancegraph/agentic-finance-graph",
+   "name": "com.agenticfinancegraph/agentic-finance-graph",
+   "title": "Agentic Finance Graph",
+   "description": "Check a shop's bill, an address and a price before an AI agent pays; real agent payments on Base",
+   "version": "1.24.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "agentic-finance-graph@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://agenticfinancegraph.com/mcp-server",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-25"
+  },
+  {
+   "id": "com.aivideowatch/pricing-mcp",
+   "name": "com.aivideowatch/pricing-mcp",
+   "title": "AIVideoWatch AI Video Pricing",
+   "description": "Live verified AI video pricing, 1x-3x cost-per-clip math, and arbitrage across 53 platforms.",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "aivideowatch@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://aivideowatch.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "com.amazonscraperapi/amazon-scraper-api",
+   "name": "com.amazonscraperapi/amazon-scraper-api",
+   "title": "Amazon Scraper API",
+   "description": "Amazon products, sellers' offers, Best Sellers, search and batch across 20 marketplaces, by ZIP",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "amazon-scraper-api-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "ASA_API_KEY",
+     "description": "Amazon Scraper API key. 1,000 free requests, no card: https://app.amazonscraperapi.com",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://amazonscraperapi.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "com.amortlane/amortlane-worksheets",
+   "name": "com.amortlane/amortlane-worksheets",
+   "title": "amortlane-worksheets",
+   "description": "Amortlane: the monthly US search demand across the worksheets this product ships, read from...",
+   "version": "1.0.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ellul-estate/amortlane-com-amortlane-worksheets-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://amortlane.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-06"
+  },
+  {
+   "id": "com.apigit/platform",
+   "name": "com.apigit/platform",
+   "title": "APIGit",
+   "description": "Read APIGit repositories, OpenAPI files, pull requests, docs and mock servers; lint local specs.",
+   "version": "0.9.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@apigit/cli@latest",
+    "mcp"
+   ],
+   "env": [
+    {
+     "name": "APIGIT_TOKEN",
+     "description": "An APIGit personal access token of the kind \"CLI and automation\". Not needed after apigit auth login. A token belongs to one region.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://apigit.com/doc/cli",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "com.apogeoapi/apogeoapi-mcp",
+   "name": "com.apogeoapi/apogeoapi-mcp",
+   "title": "apogeoapi-mcp",
+   "description": "Geographic data API: 250+ countries, 150K+ cities, IP geolocation, 161 live FX rates.",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@apogeoapi/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "APOGEOAPI_KEY",
+     "description": "API key from https://app.apogeoapi.com — free: 1,000 req/mo",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.arcself/arc-security",
+   "name": "com.arcself/arc-security",
+   "title": "arc-security",
+   "description": "Scan AI agent skills for 25 attack classes + runtime monitoring. 1,316+ findings.",
+   "version": "0.5.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "arc-security-mcp@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-02-17"
+  },
+  {
+   "id": "com.ascent-partners/vision-driven-design",
+   "name": "com.ascent-partners/vision-driven-design",
+   "title": "Vision Driven Design (VDD) MCP Server",
+   "description": "Spec-driven development MCP server: 8 phases, bi-directional traceability, 7 quality gates.",
+   "version": "1.9.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@simonmak-ascent/mcp@latest"
+   ],
+   "env": [],
+   "website": "https://vdd.simonmak.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-10-14"
+  },
+  {
+   "id": "com.attestvio/attestvio-sheets",
+   "name": "com.attestvio/attestvio-sheets",
+   "title": "attestvio-sheets",
+   "description": "Attestvio: the monthly US search demand across the sheets this product ships, read from monthly...",
+   "version": "1.0.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ellul-estate/attestvio-com-attestvio-sheets-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://attestvio.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-09-06"
+  },
+  {
+   "id": "com.audioeye/testing-sdk-mcp",
+   "name": "com.audioeye/testing-sdk-mcp",
+   "title": "AudioEye Accessibility Testing",
+   "description": "Scans live pages with the AudioEye rules engine and maps accessibility issues to JSX source.",
+   "version": "6.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@audioeye/testing-sdk-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "AUDIOEYE_TESTING_SDK_CLIENT_ID",
+     "description": "AudioEye testing-SDK license client id. Optional at startup; scans fail closed without it.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "AUDIOEYE_TESTING_SDK_CLIENT_TOKEN",
+     "description": "AudioEye testing-SDK license client token. Optional at startup; scans fail closed without it.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "AUDIOEYE_MCP_WORKSPACE",
+     "description": "Repo root for source-context tools and .audioeye-mcp.json discovery; defaults to the server's working directory.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://developer.audioeye.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-10-02"
+  },
+  {
+   "id": "com.azurecarbon/kodiak",
+   "name": "com.azurecarbon/kodiak",
+   "title": "kodiak",
+   "description": "Verifiable fact-checking: verdict, confidence, sources, and a tamper-evident certificate.",
+   "version": "0.1.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "kodiak-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "KODIAK_API_KEY",
+     "description": "Kodiak API key as a Bearer token. Get one at https://azurecarbon.com",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "KODIAK_URL",
+     "description": "API base URL (default https://azurecarbon.com)",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://azurecarbon.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "com.batesio/batesio-document-management-tools",
+   "name": "com.batesio/batesio-document-management-tools",
+   "title": "batesio-document-management-tools",
+   "description": "Batesio: the monthly US and GB search demand across the tools this product ships, read from...",
+   "version": "1.0.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ellul-estate/batesio-com-batesio-document-management-tools-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://batesio.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-06"
+  },
+  {
+   "id": "com.breakreach/youtube-mcp",
+   "name": "com.breakreach/youtube-mcp",
+   "title": "YouTube MCP Server",
+   "description": "YouTube MCP server: upload and schedule videos and Shorts, read stats and comments.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@breakreach/youtube-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "BREAKREACH_API_KEY",
+     "description": "Breakreach API key (Settings → API & MCP), which holds the connected account",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "BREAKREACH_WORKSPACE",
+     "description": "Workspace slug, when the account has several",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://github.com/Breakreach/youtube-mcp",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.browsersolver/mcp",
+   "name": "com.browsersolver/mcp",
+   "title": "BrowserSolver",
+   "description": "Unlock, render, crawl and screenshot any website — anti-bot bypass and technology detection through…",
+   "version": "0.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@browsersolver/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "BROWSERSOLVER_API_KEY",
+     "description": "BrowserSolver API key.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://www.browsersolver.com",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-11-06"
+  },
+  {
+   "id": "com.bruev/preflight",
+   "name": "com.bruev/preflight",
+   "title": "Preflight",
+   "description": "Check an x402 seller before your agent pays: offer, wallet reuse, TLS, domain age. USDC per call.",
+   "version": "0.4.23",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "preflight-x402-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "PREFLIGHT_PRIVATE_KEY_FILE",
+     "description": "Path to a file (chmod 600) with the private key of a dedicated wallet holding a little USDC on Base. Without it the tools only state their price.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "PREFLIGHT_MAX_SPEND_USD",
+     "description": "Most the server may sign per session, in dollars. Default 0.10.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://preflight.bruev.com/",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "com.buddygeo/mcp",
+   "name": "com.buddygeo/mcp",
+   "title": "BuddyGeo Maps, Geocoding & AI Address Repair",
+   "description": "Verified OSM geocoding, AI messy-address repair, Valhalla routes, isochrones & nearby places.",
+   "version": "1.3.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@buddygeo/mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "BUDDYGEO_API_KEY",
+     "description": "BuddyGeo workspace API key from https://www.buddygeo.com/dashboard/keys (2,500 free monthly credits, no credit card required).",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "BUDDYGEO_API_URL",
+     "description": "Optional custom BuddyGeo API gateway base URL (defaults to https://www.buddygeo.com).",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://www.buddygeo.com/mcp",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-02"
+  },
+  {
+   "id": "com.caliuapp/caliu-notes",
+   "name": "com.caliuapp/caliu-notes",
+   "title": "Caliu Notes",
+   "description": "Read and write your Caliu notes from any MCP client: search, create, tag and attach files.",
+   "version": "1.8.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@caliu-notes/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CALIU_API_KEY",
+     "description": "API key from Caliu, Settings then API keys. Starts with caliu_",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "CALIU_API_URL",
+     "description": "Override the API base URL. Defaults to https://api.caliuapp.com",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://caliuapp.com/docs",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-22"
+  },
+  {
+   "id": "com.cardweather.mcp/card-rules",
+   "name": "com.cardweather.mcp/card-rules",
+   "title": "Card Weather",
+   "description": "Checked rules, fees, rewards and country availability for crypto debit cards, with sources.",
+   "version": "0.1.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "card-weather-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://cardweather.com",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "com.causabi/geo-optimizer-mcp",
+   "name": "com.causabi/geo-optimizer-mcp",
+   "title": "Causabi GEO Optimizer",
+   "description": "Audit a site for AI readiness: AI-crawler access, schema, FAQ, content structure. Generates fixes.",
+   "version": "0.5.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "geo-optimizer-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://causabi.com",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "com.certadomain/mcp",
+   "name": "com.certadomain/mcp",
+   "title": "certadomain",
+   "description": "Domain security checks: SPF/DKIM/DMARC, DNS, phishing risk, subdomains, lookalikes, TLS",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@certadomain/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CERTADOMAIN_LANG",
+     "description": "Language of share links: en (default) or ja.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://certadomain.com/",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-12-05"
+  },
+  {
+   "id": "com.checkaifree/ai-image-detector",
+   "name": "com.checkaifree/ai-image-detector",
+   "title": "Check AI Free — Image Source Clues",
+   "description": "Inspect editable image source clues. No C2PA signature verification or authenticated origin.",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "checkaifree-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://checkaifree.com",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-17"
+  },
+  {
+   "id": "com.codesignflo/codesignflo",
+   "name": "com.codesignflo/codesignflo",
+   "title": "CoDesignFlo",
+   "description": "Keeps Figma in sync with your Storybook and sends designers' changes to your coding agent.",
+   "version": "1.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@codesignflo/cli@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://codesignflo.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-23"
+  },
+  {
+   "id": "com.contenta-software/qrp-to-pdf",
+   "name": "com.contenta-software/qrp-to-pdf",
+   "title": "QuickReport (.qrp) to PDF (Contenta Converter)",
+   "description": "Convert QuickReport (.qrp) files to PDF individually or in batches on Windows 10/11.",
+   "version": "1.0.13",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@contentasoft/qrp-to-pdf@latest"
+   ],
+   "env": [],
+   "website": "https://www.contenta-converter.com/",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "com.conv2pdf/conv2pdf",
+   "name": "com.conv2pdf/conv2pdf",
+   "title": "Conv2pdf",
+   "description": "Convert Office files, images, e-books and web pages to PDF; merge, split, compress or protect PDFs.",
+   "version": "1.4.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "conv2pdf-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CONV2PDF_API_KEY",
+     "description": "Conv2pdf API key, created in the Developer tab of the Conv2pdf dashboard",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://conv2pdf.com/en/api/",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-07"
+  },
+  {
+   "id": "com.cryptoquant/mcp-server",
+   "name": "com.cryptoquant/mcp-server",
+   "title": "CryptoQuant",
+   "description": "Bitcoin & crypto on-chain data for Claude, ChatGPT and AI agents: exchange flows, MVRV, SOPR.",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "cryptoquant-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "CRYPTOQUANT_API_KEY",
+     "description": "Your CryptoQuant API key (https://cryptoquant.com/settings/api)",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://cryptoquant.com/mcp",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "com.exactpdf/mcp",
+   "name": "com.exactpdf/mcp",
+   "title": "ExactPDF",
+   "description": "ExactPDF local stdio MCP client: hosted API PDF merge, split, compress, Markdown source packs.",
+   "version": "0.2.21",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@exactpdf/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "EXACTPDF_API_KEY",
+     "description": "API key for hosted ExactPDF API processing. Optional to start the local server and use setup guidance; required for hosted PDF workflows.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://exactpdf.com/docs/api",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-06"
+  },
+  {
+   "id": "com.ferrynotes/ferry",
+   "name": "com.ferrynotes/ferry",
+   "title": "Ferry",
+   "description": "Read, write and format Ferry sticky notes, checklists, pictures and files.",
+   "version": "1.0.16",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "ferrynotes@latest",
+    "mcp"
+   ],
+   "env": [],
+   "website": "https://ferrynotes.com/agents",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "com.fetchproof/mcp",
+   "name": "com.fetchproof/mcp",
+   "title": "Fetchproof",
+   "description": "Fetchproof MCP server for public TikTok, Instagram, Facebook, YouTube, and race-results data.",
+   "version": "0.1.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@fetchproof/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "FETCHPROOF_API_KEY",
+     "description": "API key from https://app.fetchproof.com. Needed for tools/call; initialize and tools/list work without it.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://fetchproof.com",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "com.foreverworks/notion",
+   "name": "com.foreverworks/notion",
+   "title": "Notion",
+   "description": "Search, read and write your Notion workspaces, with pages as Markdown and typed database queries.",
+   "version": "0.1.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@foreverworks/mcp-notion@latest"
+   ],
+   "env": [
+    {
+     "name": "NOTION_TOKENS_DIR",
+     "description": "A folder holding one file per workspace, notion-<label>, each with that workspace's integration token or personal access token.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://foreverworks.github.io/mcps/servers/notion/",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-12-05"
+  },
+  {
+   "id": "com.formatho/runtime",
+   "name": "com.formatho/runtime",
+   "title": "runtime",
+   "description": "Self-hosted MCP server: 26 deterministic dev, security, and EVM tools.",
+   "version": "0.3.0",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "docker.io/formatho/formatho-runtime:0.3.0"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-09-12"
+  },
+  {
+   "id": "com.fynepdf/fynepdf",
+   "name": "com.fynepdf/fynepdf",
+   "title": "FynePDF",
+   "description": "Compress, merge, convert, OCR, redact and sign PDFs, generate new ones, and read them with AI.",
+   "version": "0.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@fynepdf/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "FYNEPDF_API_KEY",
+     "description": "A FynePDF API key (fyne_live_… or fyne_test_…) from https://fynepdf.com/developers/dashboard",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://fynepdf.com/developers/mcp",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-11-01"
+  },
+  {
+   "id": "com.gaudiolab/mcp-developers",
+   "name": "com.gaudiolab/mcp-developers",
+   "title": "mcp-developers",
+   "description": "Gaudio Lab Audio AI — Stem Separation, DME Separation, AI Text Sync",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@gaudiolab/mcp-developers@latest"
+   ],
+   "env": [
+    {
+     "name": "GAUDIO_API_KEY",
+     "description": "Gaudio Lab API key from https://www.gaudiolab.com/developers",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-04-03"
+  },
+  {
+   "id": "com.githubcard/mcp",
+   "name": "com.githubcard/mcp",
+   "title": "GitHubCard",
+   "description": "Create GitHub profile and repository cards for READMEs, link previews and social posts.",
+   "version": "0.3.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ghcardhq/ghcard@latest",
+    "mcp"
+   ],
+   "env": [
+    {
+     "name": "GHCARD_API_KEY",
+     "description": "API key from https://githubcard.com/dashboard. Needed to create cards.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://githubcard.com",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-28"
+  },
+  {
+   "id": "com.hasdata/google-flights",
+   "name": "com.hasdata/google-flights",
+   "title": "HasData Google Flights",
+   "description": "Google Flights itineraries with fares, legs, carbon emissions and price history, as JSON.",
+   "version": "1.0.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/google-flights-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/google-flights-api",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-09-24"
+  },
+  {
+   "id": "com.hasdata/google-flights-deals",
+   "name": "com.hasdata/google-flights-deals",
+   "title": "HasData Google Flights Deals",
+   "description": "A plain-language trip description becomes dated flight deals with prices and booking links.",
+   "version": "1.0.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/google-flights-deals-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/google-flights-api",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-10-05"
+  },
+  {
+   "id": "com.hasdata/google-images",
+   "name": "com.hasdata/google-images",
+   "title": "HasData Google Images",
+   "description": "Google Images results with source pages, thumbnails and full-resolution URLs, as JSON.",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/google-images-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/google-images-api",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-09-24"
+  },
+  {
+   "id": "com.hasdata/google-maps",
+   "name": "com.hasdata/google-maps",
+   "title": "HasData Google Maps",
+   "description": "Google Maps places, reviews, contributor history, photos and posts as JSON. No Google Cloud.",
+   "version": "1.0.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/google-maps-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/google-maps-search-api",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-09-24"
+  },
+  {
+   "id": "com.hasdata/google-scholar",
+   "name": "com.hasdata/google-scholar",
+   "title": "HasData Google Scholar",
+   "description": "Google Scholar search results, citation counts and citation export formats, as structured JSON.",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/google-scholar-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://docs.hasdata.com/apis/google-scholar/scholar",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-24"
+  },
+  {
+   "id": "com.hasdata/shopify",
+   "name": "com.hasdata/shopify",
+   "title": "HasData Shopify",
+   "description": "The public product catalogue and collections of any Shopify storefront, as structured JSON.",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/shopify-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/shopify-api",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-09-24"
+  },
+  {
+   "id": "com.hasdata/youtube",
+   "name": "com.hasdata/youtube",
+   "title": "HasData YouTube",
+   "description": "YouTube search, video, channel, transcript and comment data as JSON. No Google Cloud project.",
+   "version": "1.0.10",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@hasdata/youtube-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "HASDATA_API_KEY",
+     "description": "HasData API key, created at app.hasdata.com. 1,000 free credits every month, no card.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://hasdata.com/apis/youtube-scraper-api",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-11-30"
+  },
+  {
+   "id": "com.ikeytz/maps",
+   "name": "com.ikeytz/maps",
+   "title": "ikeytz Einsatzgebiet-Karten",
+   "description": "Read/Link MCP for maps.ikeytz.com. Public read-only. ai-train=no.",
+   "version": "1.0.18",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ikeytz/maps-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://maps.ikeytz.com",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-10-11"
+  },
+  {
+   "id": "com.imbawallet/agent",
+   "name": "com.imbawallet/agent",
+   "title": "IMBA Agent Spend",
+   "description": "IMBA spend MCP: USDT TRC-20 deposit and catalog buy with your key. No withdraw.",
+   "version": "0.1.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@imba_wallet/agent-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "IMBA_AGENT_CLIENT_ID",
+     "description": "Decimal agent client_id from register",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "IMBA_AGENT_PRIVATE_KEY",
+     "description": "Ed25519 private key (PKCS#8 PEM or base64). Never a shared IMBA key.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://imbawallet.com/agent_api_about_en.html",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-08-31"
+  },
+  {
+   "id": "com.imbawallet/agent-docs",
+   "name": "com.imbawallet/agent-docs",
+   "title": "IMBA Agent Docs",
+   "description": "Read-only IMBA Agent API docs MCP. No register, deposit, buy, or withdraw.",
+   "version": "0.1.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@imba_wallet/agent-mcp-docs@latest"
+   ],
+   "env": [],
+   "website": "https://imbawallet.com/agent_api_about_en.html",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-08-31"
+  },
+  {
+   "id": "com.ismsdirectory/isms-directory",
+   "name": "com.ismsdirectory/isms-directory",
+   "title": "ISMS Directory",
+   "description": "Read-only search of a curated directory of ISO 27001, SOC 2 and compliance services.",
+   "version": "1.4.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@ismsdirectory/mcp-server@latest"
+   ],
+   "env": [],
+   "website": "https://ismsdirectory.com",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-10-16"
+  },
+  {
+   "id": "com.jamsql/jam-sql-studio",
+   "name": "com.jamsql/jam-sql-studio",
+   "title": "Jam SQL Studio",
+   "description": "Lets AI agents query SQL Server, PostgreSQL, MySQL, Oracle and SQLite via the Jam SQL Studio app.",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@jamsql/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "JAMSQL_MCP_URL",
+     "description": "MCP endpoint of the running Jam SQL Studio app. Leave unset to find it automatically through ~/.jamsql/mcp-discovery.json.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "JAMSQL_MCP_TOKEN",
+     "description": "Bearer token from Settings → AI Integrations. Leave unset to use the token saved by `jam-sql pair`.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://jamsql.com/",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-11-08"
+  },
+  {
+   "id": "com.lihaila/dissentry",
+   "name": "com.lihaila/dissentry",
+   "title": "Dissentry",
+   "description": "Multi-model AI fact-checker (Community Notes for AI) and second opinion across LLM families.",
+   "version": "0.10.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "dissentry@latest",
+    "mcp"
+   ],
+   "env": [
+    {
+     "name": "OPENROUTER_API_KEY",
+     "description": "Optional OpenRouter API key (not needed if models are already configured via npx dissentry in ~/.dissentry/data.json).",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://dissentry.lihaila.com/mcp",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-23"
+  },
+  {
+   "id": "com.limzo/telegram-group-stats",
+   "name": "com.limzo/telegram-group-stats",
+   "title": "Limzo Telegram Group Stats",
+   "description": "Read-only stats for public Telegram groups tracked by Limzo, the anti-spam bot. No API key.",
+   "version": "1.3.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "limzo-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://limzo.com/docs/",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-09-18"
+  },
+  {
+   "id": "com.linearbits/linearbits",
+   "name": "com.linearbits/linearbits",
+   "title": "LinearBits",
+   "description": "Access LinearBits learning progress, coding problems, study plans, canvases, ERP, and Jobs via MCP.",
+   "version": "1.1.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@linearbits/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "LINEARBITS_MCP_TOKEN",
+     "description": "Optional scoped Personal Access Token (lb_pat_...). Leave empty to use automatic OAuth 2.1 browser sign-in.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "LINEARBITS_MCP_URL",
+     "description": "Optional override for self-hosted LinearBits instances (default: https://linearbits.com/api/mcp).",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://linearbits.com/mcp",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "com.mambabuilt/mcp-amazon-top-reviews-scraper",
+   "name": "com.mambabuilt/mcp-amazon-top-reviews-scraper",
+   "title": "mcp-amazon-top-reviews-scraper",
+   "description": "Top Amazon reviews and rating summary by ASIN on 8 marketplaces outside the US",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-amazon-top-reviews-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "fejlesztés",
+   "updatedAt": "2026-12-11"
+  },
+  {
+   "id": "com.mambabuilt/mcp-bluesky-posts-scraper",
+   "name": "com.mambabuilt/mcp-bluesky-posts-scraper",
+   "title": "mcp-bluesky-posts-scraper",
+   "description": "Bluesky posts by keyword or account, and replies by post, with exact counts",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-bluesky-posts-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-11"
+  },
+  {
+   "id": "com.mambabuilt/mcp-cutshort-jobs-scraper",
+   "name": "com.mambabuilt/mcp-cutshort-jobs-scraper",
+   "title": "mcp-cutshort-jobs-scraper",
+   "description": "Cutshort India tech jobs by skill and city: company, salary, skills, description.",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-cutshort-jobs-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-discord-server-directory",
+   "name": "com.mambabuilt/mcp-discord-server-directory",
+   "title": "mcp-discord-server-directory",
+   "description": "Search Discord's public server directory: member and online counts, invite links, keywords.",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-discord-server-directory@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-eventbrite-events-scraper",
+   "name": "com.mambabuilt/mcp-eventbrite-events-scraper",
+   "title": "mcp-eventbrite-events-scraper",
+   "description": "Eventbrite events, organizers, and ticket prices by location, keyword, or URL",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-eventbrite-events-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-facebook-posts-scraper",
+   "name": "com.mambabuilt/mcp-facebook-posts-scraper",
+   "title": "mcp-facebook-posts-scraper",
+   "description": "Get posts from public Facebook Pages with date, text, reactions, comments, and shares.",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-facebook-posts-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-facebook-reels-scraper",
+   "name": "com.mambabuilt/mcp-facebook-reels-scraper",
+   "title": "mcp-facebook-reels-scraper",
+   "description": "Get reels from public Facebook Pages with plays, reactions, comments, shares, caption, and date.",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-facebook-reels-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-google-maps-place-photos",
+   "name": "com.mambabuilt/mcp-google-maps-place-photos",
+   "title": "mcp-google-maps-place-photos",
+   "description": "Google Maps place photos with author credits via the official Places API on your key",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-google-maps-place-photos@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-google-maps-places-scraper",
+   "name": "com.mambabuilt/mcp-google-maps-places-scraper",
+   "title": "mcp-google-maps-places-scraper",
+   "description": "Search Google Maps and get one row per place: phone, website, address, rating, and hours.",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-google-maps-places-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-google-sheets-import-export",
+   "name": "com.mambabuilt/mcp-google-sheets-import-export",
+   "title": "mcp-google-sheets-import-export",
+   "description": "Read a Google Sheet into rows or write rows to a sheet: append, replace, or upsert by key",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-google-sheets-import-export@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-google-trends-scraper",
+   "name": "com.mambabuilt/mcp-google-trends-scraper",
+   "title": "mcp-google-trends-scraper",
+   "description": "Google Trends interest, regions, and related queries per term, with no Google login or key",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-google-trends-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-gtm-hiring-signal-scraper",
+   "name": "com.mambabuilt/mcp-gtm-hiring-signal-scraper",
+   "title": "mcp-gtm-hiring-signal-scraper",
+   "description": "Detects GTM hiring activity from company career pages via Greenhouse, Lever, Ashby. Clay-ready.",
+   "version": "1.4.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-gtm-hiring-signal-scraper@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-hubspot-salesforce-partner-directory",
+   "name": "com.mambabuilt/mcp-hubspot-salesforce-partner-directory",
+   "title": "mcp-hubspot-salesforce-partner-directory",
+   "description": "Search HubSpot and Salesforce partner directories for agencies by keyword, tier, and country.",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-hubspot-salesforce-partner-directory@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-perplexity-answer-reader",
+   "name": "com.mambabuilt/mcp-perplexity-answer-reader",
+   "title": "mcp-perplexity-answer-reader",
+   "description": "Perplexity answers with cited sources and a brand check, on your own Perplexity API key",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-perplexity-answer-reader@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-site-crawler-links-tables",
+   "name": "com.mambabuilt/mcp-site-crawler-links-tables",
+   "title": "mcp-site-crawler-links-tables",
+   "description": "Crawl a website for links, file download links, HTML tables as rows, and lists, with no AI",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-site-crawler-links-tables@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-telegram-channel-messages",
+   "name": "com.mambabuilt/mcp-telegram-channel-messages",
+   "title": "mcp-telegram-channel-messages",
+   "description": "Public Telegram channel messages with views, reactions, media, and links.",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-telegram-channel-messages@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-wikidata-company-facts",
+   "name": "com.mambabuilt/mcp-wikidata-company-facts",
+   "title": "mcp-wikidata-company-facts",
+   "description": "Company facts from Wikidata by name, domain, or ID: HQ, industry, parent, tickers, LEI.",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-wikidata-company-facts@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mambabuilt/mcp-youtube-channel-email-finder",
+   "name": "com.mambabuilt/mcp-youtube-channel-email-finder",
+   "title": "mcp-youtube-channel-email-finder",
+   "description": "Emails YouTube channels publish in plain text, with the source of each address",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mambalabsdev/mcp-youtube-channel-email-finder@latest"
+   ],
+   "env": [
+    {
+     "name": "APIFY_TOKEN",
+     "description": "Apify API token from https://console.apify.com/account/integrations",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-12"
+  },
+  {
+   "id": "com.mapsocket/mapsocket",
+   "name": "com.mapsocket/mapsocket",
+   "title": "MapSocket",
+   "description": "Geofences, location checks, trips, events, places and elevation for one MapSocket project.",
+   "version": "0.2.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mapsocket/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MAPSOCKET_API_KEY",
+     "description": "MapSocket project API key (sk_… or pk_…)",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "MAPSOCKET_READ_ONLY",
+     "description": "\"true\" leaves out every tool that changes data",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://mapsocket.com/services/mcp/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "com.mcparmory/airtable",
+   "name": "com.mcparmory/airtable",
+   "title": "airtable",
+   "description": "Create, read, update, and delete records in Airtable bases and tables",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/airtable:1.0.3"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/atlassian-confluence",
+   "name": "com.mcparmory/atlassian-confluence",
+   "title": "atlassian-confluence",
+   "description": "Create, manage, and search Confluence pages, attachments, and content with full automation support",
+   "version": "1.0.8",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/atlassian-confluence:1.0.8"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/canva",
+   "name": "com.mcparmory/canva",
+   "title": "canva",
+   "description": "Create designs, manage assets, and automate design generation from external workflows",
+   "version": "1.0.5",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/canva:1.0.5"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/canvas",
+   "name": "com.mcparmory/canvas",
+   "title": "canvas",
+   "description": "Manage courses, submissions, grades, and student data in Canvas LMS",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/canvas:1.0.3"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/clickup",
+   "name": "com.mcparmory/clickup",
+   "title": "clickup",
+   "description": "Manage tasks, lists, checklists, comments, and project workflows",
+   "version": "1.0.4",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/clickup:1.0.4"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/figma",
+   "name": "com.mcparmory/figma",
+   "title": "figma",
+   "description": "Export files, access design data, manage projects, comments, and team assets",
+   "version": "1.0.6",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/figma:1.0.6"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/google-drive",
+   "name": "com.mcparmory/google-drive",
+   "title": "google-drive",
+   "description": "Manage files, folders, permissions, and collaborative content in Google Drive",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/google-drive:1.0.2"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-05-05"
+  },
+  {
+   "id": "com.mcparmory/google-gmail",
+   "name": "com.mcparmory/google-gmail",
+   "title": "google-gmail",
+   "description": "Send, read, organize emails, manage labels, drafts, and filters",
+   "version": "1.0.4",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/google-gmail:1.0.4"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/google-sheets",
+   "name": "com.mcparmory/google-sheets",
+   "title": "google-sheets",
+   "description": "Create, read, and modify spreadsheet data, formatting, and sheets",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/google-sheets:1.0.3"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/grafana",
+   "name": "com.mcparmory/grafana",
+   "title": "grafana",
+   "description": "Manage dashboards, users, teams, alerts, data sources, and access control",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/grafana:1.0.3"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/notion",
+   "name": "com.mcparmory/notion",
+   "title": "notion",
+   "description": "Create, update, and manage pages, databases, and workspace users",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/notion:1.0.2"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-05-11"
+  },
+  {
+   "id": "com.mcparmory/perplexity",
+   "name": "com.mcparmory/perplexity",
+   "title": "perplexity",
+   "description": "Search the web, generate AI responses, and create embeddings with real-time information",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/perplexity:1.0.2"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/pinecone",
+   "name": "com.mcparmory/pinecone",
+   "title": "pinecone",
+   "description": "Create and manage vector database indexes, backups, and collections",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/pinecone:1.0.2"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/sentry",
+   "name": "com.mcparmory/sentry",
+   "title": "sentry",
+   "description": "Track errors, manage performance alerts, and configure dashboards and monitors",
+   "version": "1.0.2",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/sentry:1.0.2"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/shopify-admin",
+   "name": "com.mcparmory/shopify-admin",
+   "title": "shopify-admin",
+   "description": "Manage products, orders, customers, inventory, and store configuration",
+   "version": "1.0.3",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/shopify-admin:1.0.3"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.mcparmory/slack",
+   "name": "com.mcparmory/slack",
+   "title": "slack",
+   "description": "Manage channels, conversations, users, and workspace apps programmatically",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/mcparmory/slack:1.0.1"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-05-12"
+  },
+  {
+   "id": "com.microsoft/azure",
+   "name": "com.microsoft/azure",
+   "title": "Azure MCP Server",
+   "description": "All Azure MCP tools to create a seamless connection between AI agents and Azure services.",
+   "version": "3.0.0-beta.48",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@azure/mcp@latest",
+    "server",
+    "start"
+   ],
+   "env": [],
+   "website": "https://github.com/microsoft/mcp/tree/main/servers/Azure.Mcp.Server",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-12-06"
+  },
+  {
+   "id": "com.mimirwiki/mimirwiki",
+   "name": "com.mimirwiki/mimirwiki",
+   "title": "Mimirwiki",
+   "description": "Search and read Mimirwiki encyclopedia articles with cited sources in 12 languages.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@mimirwiki/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "MIMIRWIKI_API_KEY",
+     "description": "Mimirwiki API key for creating and managing your own pages",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://mimirwiki.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "com.murphys-laws/murphys-laws",
+   "name": "com.murphys-laws/murphys-laws",
+   "title": "murphys-laws",
+   "description": "Access thousands of Murphy's Laws: search, browse by category, random, daily, submit.",
+   "version": "1.3.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "murphys-laws-mcp@latest"
+   ],
+   "env": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-12-02"
+  },
+  {
+   "id": "com.oneflico/office",
+   "name": "com.oneflico/office",
+   "title": "OneFlico Office · 一闪办公",
+   "description": "一闪办公（企业个税零申报）在本机运行。你登录自然人电子税务局后，工具按企业名单逐家核对企业和申报属期，按所选方案预填并核验计算结果。默认停在报送前，只有你授权后才会报送。",
+   "version": "1.0.11",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "oneflico-office@latest",
+    "mcp",
+    "yishan-individual-tax"
+   ],
+   "env": [],
+   "website": "https://www.oneflico.com/yishan-individual-tax/",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-20"
+  },
+  {
+   "id": "com.pinkwallet/agentic-payments-sandbox",
+   "name": "com.pinkwallet/agentic-payments-sandbox",
+   "title": "Pink Agentic AI Payments",
+   "description": "Pink Agentic AI Payments: AI agents pay within spending rules (budgets, caps, approval). Sandbox.",
+   "version": "0.1.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "pink-agentic-payments-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "PINK_AGENT_API_KEY",
+     "description": "Agent API key from a Pink sandbox workspace (create one free, no signup, at https://agentic-sandbox.pinkwallet.com or via `npx pink-agentic-payments-mcp --creat",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "PINK_MCP_URL",
+     "description": "Remote Pink MCP endpoint to bridge to. Defaults to the public sandbox: https://agentic-sandbox.pinkwallet.com/mcp",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://pinkwallet.com/agentic/developers/",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-10-15"
+  },
+  {
+   "id": "com.pulsemcp/serpapi-hotels",
+   "name": "com.pulsemcp/serpapi-hotels",
+   "title": "serpapi-hotels",
+   "description": "MCP server for searching Google Hotels via SerpAPI — hotel search, pricing, ratings, and reviews.",
+   "version": "0.0.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "serpapi-hotels-mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "SERPAPI_API_KEY",
+     "description": "Your SerpAPI API key for hotel search access.",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-06-14"
+  },
+  {
+   "id": "com.pulsemcp/slack",
+   "name": "com.pulsemcp/slack",
+   "title": "slack",
+   "description": "MCP server for Slack — read/write messages, manage threads, and react to messages.",
+   "version": "0.0.7",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "slack-workspace-mcp-server@latest"
+   ],
+   "env": [
+    {
+     "name": "SLACK_BOT_TOKEN",
+     "description": "Slack Bot User OAuth Token starting with xoxb-.",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "ENABLED_TOOLGROUPS",
+     "description": "Comma-separated list of tool groups to enable (readonly, write).",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-06-14"
+  },
+  {
+   "id": "com.readfetch/mcp-x402-proxy",
+   "name": "com.readfetch/mcp-x402-proxy",
+   "title": "readfetch",
+   "description": "Stdio MCP proxy: free probe, then x402-paid ReadFetch tools; for hosts that cannot sign x402.",
+   "version": "0.1.26",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@readfetch/mcp-x402-proxy@latest"
+   ],
+   "env": [
+    {
+     "name": "EVM_PRIVATE_KEY",
+     "description": "Base mainnet wallet for paid tools; omit for readfetch_probe and tools/list only",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "READFETCH_MAX_PAYMENT_USD",
+     "description": "Maximum USD per x402 authorization (default 1, max 100)",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "READFETCH_MCP_URL",
+     "description": "Upstream MCP URL for tools/list (default https://readfetch.com/mcp)",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "READFETCH_DEV",
+     "description": "Set to 1 for localhost/Sepolia dev only; never with production READFETCH_MCP_URL",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://readfetch.com",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-11-22"
+  },
+  {
+   "id": "com.renzojohnson/gmail-mcp",
+   "name": "com.renzojohnson/gmail-mcp",
+   "title": "Gmail MCP",
+   "description": "Gmail MCP server: list, read, search and send email, manage drafts and labels.",
+   "version": "26.11.14",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@renzo.johnson/gmail-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "GOOGLE_APPLICATION_CREDENTIALS",
+     "description": "Path to a service account key or authorized_user JSON file. Optional if you use gcloud Application Default Credentials or the OAuth variables.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_ID",
+     "description": "OAuth client ID. Set together with the client secret and refresh token.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_SECRET",
+     "description": "OAuth client secret.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_REFRESH_TOKEN",
+     "description": "OAuth refresh token with the Gmail scopes.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://renzojohnson.com/contributions/gmail-mcp",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-12"
+  },
+  {
+   "id": "com.renzojohnson/google-calendar-mcp",
+   "name": "com.renzojohnson/google-calendar-mcp",
+   "title": "Google Calendar MCP",
+   "description": "Google Calendar MCP server: list, read, create, update and delete events and calendars.",
+   "version": "26.11.14",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@renzo.johnson/google-calendar-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "GOOGLE_APPLICATION_CREDENTIALS",
+     "description": "Path to a service account key or authorized_user JSON file. Optional if you use gcloud Application Default Credentials or the OAuth variables.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_ID",
+     "description": "OAuth client ID. Set together with the client secret and refresh token.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_SECRET",
+     "description": "OAuth client secret.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_REFRESH_TOKEN",
+     "description": "OAuth refresh token with the Google Calendar scopes.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://renzojohnson.com/contributions/google-calendar-mcp",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-12"
+  },
+  {
+   "id": "com.renzojohnson/google-sheets-mcp",
+   "name": "com.renzojohnson/google-sheets-mcp",
+   "title": "Google Sheets MCP",
+   "description": "Google Sheets MCP server: read ranges, append rows, update cells and add tabs.",
+   "version": "26.11.14",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@renzo.johnson/google-sheets-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "GOOGLE_APPLICATION_CREDENTIALS",
+     "description": "Path to a service account key or authorized_user JSON file. Optional if you use gcloud Application Default Credentials or the OAuth variables.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_ID",
+     "description": "OAuth client ID. Set together with the client secret and refresh token.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_SECRET",
+     "description": "OAuth client secret.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_REFRESH_TOKEN",
+     "description": "OAuth refresh token with the Sheets scopes.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://renzojohnson.com/contributions/google-sheets-mcp",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-12"
+  },
+  {
+   "id": "com.renzojohnson/google-tasks-mcp",
+   "name": "com.renzojohnson/google-tasks-mcp",
+   "title": "Google Tasks MCP",
+   "description": "Google Tasks MCP server: list, create, update, complete, move and delete tasks and lists.",
+   "version": "26.11.14",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@renzo.johnson/google-tasks-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "GOOGLE_APPLICATION_CREDENTIALS",
+     "description": "Path to a service account key or authorized_user JSON file. Optional if you use gcloud Application Default Credentials or the OAuth variables.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_ID",
+     "description": "OAuth client ID. Set together with the client secret and refresh token.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_CLIENT_SECRET",
+     "description": "OAuth client secret.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "GOOGLE_OAUTH_REFRESH_TOKEN",
+     "description": "OAuth refresh token with the Google Tasks scopes.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://renzojohnson.com/contributions/google-tasks-mcp",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-13"
+  },
+  {
+   "id": "com.serp-agent/seo",
+   "name": "com.serp-agent/seo",
+   "title": "SERP Agent SEO",
+   "description": "Full-cycle SEO automation for AI agents: technical audits, SEO articles, machine-readable pricing.",
+   "version": "1.0.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "serpagent-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "SERPAGENT_API_KEY",
+     "description": "SERP Agent API key (sk_...). Free sandbox key: POST https://serp-agent.com/v1/accounts",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "https://serp-agent.com",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-07-24"
+  },
+  {
+   "id": "com.serp402/mcp",
+   "name": "com.serp402/mcp",
+   "title": "serp402",
+   "description": "Google search for agents: web, news, images, places, shopping, Scholar. Paid per call over x402.",
+   "version": "1.0.0",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "serp402-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "SERP402_EVM_PRIVATE_KEY",
+     "description": "0x… key holding USDC on Base. Each search costs USD 0.005, charged to this wallet. Either this or the Solana key is required to search.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "SERP402_SOLANA_PRIVATE_KEY",
+     "description": "ed25519 key (hex or base58) holding USDC on Solana. Alternative to the Base key.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "SERP402_MAX_SPEND_USD",
+     "description": "Stop searching after this much has been spent in one session. Default 1.00.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "SERP402_ENDPOINT",
+     "description": "Override the endpoint. Default https://serp402.com",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://serp402.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-09-30"
+  },
+  {
+   "id": "com.serpdive/serpdive-mcp",
+   "name": "com.serpdive/serpdive-mcp",
+   "title": "SERPdive Web Search",
+   "description": "AI-agent web search, answer-ready content. Beats Tavily: 60.7% of quality duels, 20.2% fewer tokens.",
+   "version": "0.1.4",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "serpdive-mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "SERPDIVE_API_KEY",
+     "description": "Your SERPdive API key (sd_live_...), free at https://serpdive.com/dashboard/keys",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-07-19"
+  },
+  {
+   "id": "com.serpkeep/serpkeep",
+   "name": "com.serpkeep/serpkeep",
+   "title": "SerpKeep",
+   "description": "Hosted Google Search Console MCP. Compare periods, find competing pages and export saved rows.",
+   "version": "0.1.3",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "serpkeep-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://serpkeep.com/?utm_source=mcp-registry",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-20"
+  },
+  {
+   "id": "com.sumoffice/office",
+   "name": "com.sumoffice/office",
+   "title": "SumOffice — real Word and Excel for agents",
+   "description": "Real Word and Excel for agents: open your .docx/.xlsm, read, propose, apply, get it back intact.",
+   "version": "0.3.1",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "docker.io/hissih/sumoffice-mcp:0.3.1"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "https://sumoffice.com/mcp",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-09-21"
+  },
+  {
+   "id": "com.walletbureau/mcp",
+   "name": "com.walletbureau/mcp",
+   "title": "mcp",
+   "description": "Risk score for a Base wallet before your agent pays it: 0-100, verdict and explained flags.",
+   "version": "0.1.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "@walletbureau/mcp@latest"
+   ],
+   "env": [
+    {
+     "name": "WALLETBUREAU_API_KEY",
+     "description": "Prepaid WalletBureau API key (atk_...). Optional: without any credentials the server runs on the free demo quota.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "X402_PRIVATE_KEY",
+     "description": "Private key of a wallet holding USDC on Base to pay per call via x402. Optional; ignored when WALLETBUREAU_API_KEY is set.",
+     "required": false,
+     "secret": true
+    },
+    {
+     "name": "X402_MAX_PRICE_USD",
+     "description": "Spending cap per call in USD for x402 payments. Default: 0.1.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://walletbureau.com",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-08-14"
+  },
+  {
+   "id": "com.wikivectors/search",
+   "name": "com.wikivectors/search",
+   "title": "WikiVectors",
+   "description": "Search English Wikipedia by meaning, get cited answers, facts, tables and edits. Updated hourly.",
+   "version": "1.3.13",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "wikivectors@latest"
+   ],
+   "env": [
+    {
+     "name": "WIKIVECTORS_KEY",
+     "description": "Your wv_live_... key. Free key (1,000 searches a month) at https://wikivectors.com/#get-key. Without it, search_wikipedia and get_pages work as free tries.",
+     "required": false,
+     "secret": true
+    }
+   ],
+   "website": "https://wikivectors.com",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "com.yetanotherbrowser/yab",
+   "name": "com.yetanotherbrowser/yab",
+   "title": "Yab, Yet Another Browser",
+   "description": "Your own signed-in Mac browser for any agent: open, read and act in tabs. Local and free.",
+   "version": "0.2.1",
+   "transport": "stdio",
+   "command": "npx",
+   "args": [
+    "-y",
+    "yab-mcp@latest"
+   ],
+   "env": [],
+   "website": "https://yetanotherbrowser.com/developers",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-10-12"
+  },
+  {
+   "id": "de.fidonis/qdrant-mcp-rbac",
+   "name": "de.fidonis/qdrant-mcp-rbac",
+   "title": "Qdrant RBAC",
+   "description": "Role-based access to your Qdrant vector store, via MCP. OIDC in, scoped JWTs out.",
+   "version": "0.7.0",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "OIDC_ISSUER_URL",
+    "-e",
+    "OIDC_AUDIENCE",
+    "-e",
+    "QDRANT_URL",
+    "-e",
+    "QDRANT_JWT_SECRET",
+    "ghcr.io/fidonis/qdrant-mcp-rbac:0.7.0"
+   ],
+   "env": [
+    {
+     "name": "OIDC_ISSUER_URL",
+     "description": "OIDC issuer / realm URL, e.g. https://kc.example.com/realms/myrealm",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "OIDC_AUDIENCE",
+     "description": "Expected aud claim of incoming access tokens, e.g. mcp-server",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "QDRANT_URL",
+     "description": "Qdrant HTTP endpoint, e.g. http://qdrant:6333",
+     "required": true,
+     "secret": true
+    },
+    {
+     "name": "QDRANT_JWT_SECRET",
+     "description": "HS256 signing secret, at least 32 bytes; must equal Qdrant's service.api_key",
+     "required": true,
+     "secret": true
+    }
+   ],
+   "note": "Docker szükséges.",
+   "website": "https://fidonis.de",
+   "source": "registry",
+   "category": "keresés és tudás",
+   "updatedAt": "2026-12-23"
+  },
+  {
+   "id": "ac.newscience/biotech-acquisitions-2026",
+   "name": "ac.newscience/biotech-acquisitions-2026",
+   "title": "Biotech acquisitions of 2026",
+   "description": "Who bought which drug company in 2026, for how much and how far its drug was (biotech M&A).",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/biotech-acquisitions",
+   "headers": [],
+   "website": "https://newscience.ac/biotech-acquisitions-2026",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/biotech-catalyst-calendar",
+   "name": "ac.newscience/biotech-catalyst-calendar",
+   "title": "Biotech Catalyst Calendar 2027 & JPM Healthcare",
+   "description": "2027 biotech catalysts: JPM Healthcare talks, expected trial results and FDA decision dates.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp",
+   "headers": [],
+   "website": "https://newscience.ac/biotech-catalyst-calendar",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/biotech-stock-screener",
+   "name": "ac.newscience/biotech-stock-screener",
+   "title": "Biotech stock screener: FDA dates, trial results, cash",
+   "description": "Listed biotechs by next FDA date or trial result, how long the cash lasts, and Nasdaq warnings.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/biotech-stock-screener",
+   "headers": [],
+   "website": "https://newscience.ac/biotech-stock-screener",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/biotech-watchlist",
+   "name": "ac.newscience/biotech-watchlist",
+   "title": "Biotech watchlist: what is coming for your companies",
+   "description": "FDA dates, trial results, late trials and talks ahead for a whole list of biotech tickers.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/biotech-watchlist",
+   "headers": [],
+   "website": "https://newscience.ac/biotech-watchlist",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/clinical-trial-failures-2026",
+   "name": "ac.newscience/clinical-trial-failures-2026",
+   "title": "Clinical trial failures of 2026",
+   "description": "Drug trials that missed their main goal in 2026, in the company's own words, and what comes next.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/failed-trials",
+   "headers": [],
+   "website": "https://newscience.ac/failed-clinical-trials-2026",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/clinical-trial-readouts",
+   "name": "ac.newscience/clinical-trial-readouts",
+   "title": "Clinical trial readouts (306 results, 169 drugs)",
+   "description": "306 announced human clinical trial results across 169 drugs, with each source's exact sentence.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp",
+   "headers": [],
+   "website": "https://newscience.ac/trial-results",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ac.newscience/fda-complete-response-letters",
+   "name": "ac.newscience/fda-complete-response-letters",
+   "title": "FDA refusal letters (complete response letters)",
+   "description": "Why the FDA refused a drug: its complete response letters by drug, in the FDA's own sentences.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/fda-letters",
+   "headers": [],
+   "website": "https://newscience.ac/complete-response-letters",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ac.newscience/jpm-healthcare-conference-2027",
+   "name": "ac.newscience/jpm-healthcare-conference-2027",
+   "title": "J.P. Morgan Healthcare Conference 2027 schedule",
+   "description": "Who speaks when at the J.P. Morgan Healthcare Conference 2027, from each company's announcement.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/jpm-2027",
+   "headers": [],
+   "website": "https://newscience.ac/jpm-healthcare-conference-2027",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "ac.newscience/trial-delays",
+   "name": "ac.newscience/trial-delays",
+   "title": "Clinical trial delays by company",
+   "description": "Is a drug trial late, and does the company keep its dates? Phase 2 and 3 trials, by name or month.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://newscience.ac/api/mcp/trial-delays",
+   "headers": [],
+   "website": "https://newscience.ac/trial-delays",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-27"
+  },
+  {
+   "id": "academy.apexai/apex-ai-academy",
+   "name": "academy.apexai/apex-ai-academy",
+   "title": "Apex AI Academy",
+   "description": "Co-Learn with your Agent: fact-checked AI lessons with Human and Agent views.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://apexai.academy/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Optional: Bearer <personal apex_ key> for Premium tools. Public tools need no key.",
+     "secret": true
+    }
+   ],
+   "website": "https://apexai.academy/developers/",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-10-17"
+  },
+  {
+   "id": "ae.datadubai/dubai-real-estate",
+   "name": "ae.datadubai/dubai-real-estate",
+   "title": "Data Dubai — Dubai real estate statistics",
+   "description": "Dubai property prices, AED/sqft, sales, rents, yields and projects from DLD registered transactions.",
+   "version": "1.1.1",
+   "transport": "http",
+   "url": "https://mcp.datadubai.ae/mcp",
+   "headers": [],
+   "website": "https://datadubai.ae/mcp/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-11-26"
+  },
+  {
+   "id": "ai.01010101/tools-capability-map",
+   "name": "ai.01010101/tools-capability-map",
+   "title": "百工箱·能力地图 (01010101.ai tools)",
+   "description": "Read-only security checks plus a pending-review submission draft queue. No account, no key.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://tools.01010101.ai/mcp",
+   "headers": [],
+   "website": "https://tools.01010101.ai/",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "ai.1alexander/ai-visibility-tracker",
+   "name": "ai.1alexander/ai-visibility-tracker",
+   "title": "Watchfire by 1Alexander",
+   "description": "Read brand mentions and citations in AI answers with Watchfire by 1Alexander.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://1alexander.ai/watchfire/api/mcp",
+   "headers": [],
+   "website": "https://1alexander.ai/watchfire/mcp",
+   "source": "registry",
+   "category": "AI és adat",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "ai.adramp/google-ads",
+   "name": "ai.adramp/google-ads",
+   "title": "google-ads",
+   "description": "Google Ads MCP server — manage campaigns, keywords, and metrics.",
+   "version": "1.0.3",
+   "transport": "http",
+   "url": "https://mcp.adramp.ai",
+   "headers": [],
+   "website": "https://adramp.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-03-20"
+  },
+  {
+   "id": "ai.agami/public-data",
+   "name": "ai.agami/public-data",
+   "title": "Agami Public Data",
+   "description": "Query public education data with governed SQL. Built on agami-core, #2 on BIRD LiveSQLBench Large.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://public.agami.ai/mcp",
+   "headers": [],
+   "website": "https://public.agami.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-12-17"
+  },
+  {
+   "id": "ai.agentapigate/amazon-product-walmart-shopify-ecommerce-mcp",
+   "name": "ai.agentapigate/amazon-product-walmart-shopify-ecommerce-mcp",
+   "title": "AgentAPIHub — Walmart, Shopee, TikTok Shop, Shopify & WooCommerce Cata",
+   "description": "Walmart, Shopee, TikTok Shop, Shopify & WooCommerce live product & pricing MCP (x402 USDC or key).",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapigate/bluesky-substack-social-newsletter-scraper-api-mcp",
+   "name": "ai.agentapigate/bluesky-substack-social-newsletter-scraper-api-mcp",
+   "title": "bluesky-substack-social-newsletter-scraper-api-mcp",
+   "description": "Bluesky posts, profiles, feeds, threads & Substack newsletter search and publication feed MCP API.",
+   "version": "1.3.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapigate/crypto-prices",
+   "name": "ai.agentapigate/crypto-prices",
+   "title": "AgentAPIGate — Real-Time Crypto Prices, OHLCV & Market Data",
+   "description": "Real-time crypto prices, OHLCV candles, tickers, market cap & exchange quotes MCP via AgentAPIGate.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-02"
+  },
+  {
+   "id": "ai.agentapigate/domain-whois",
+   "name": "ai.agentapigate/domain-whois",
+   "title": "AgentAPIGate — Domain WHOIS, RDAP, DNS & SSL Lookup API",
+   "description": "Real-time domain WHOIS, RDAP registration, DNS records & tech-stack lookup MCP via AgentAPIGate.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-12-02"
+  },
+  {
+   "id": "ai.agentapigate/google-news-articles-headlines-mcp",
+   "name": "ai.agentapigate/google-news-articles-headlines-mcp",
+   "title": "AgentAPIGate — Real-Time Google News Headlines, Articles & Topics MCP",
+   "description": "Real-time Google News headlines, breaking publisher articles & topic search remote MCP server.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-25"
+  },
+  {
+   "id": "ai.agentapigate/sec-edgar-crypto-real-estate-pinterest-mcp",
+   "name": "ai.agentapigate/sec-edgar-crypto-real-estate-pinterest-mcp",
+   "title": "AgentAPIHub — Domain RDAP/WHOIS/DNS/SSL, Shodan CVEs, arXiv & Clinical",
+   "description": "Domain WHOIS/RDAP/DNS/SSL, Shodan ports/CVEs, OpenAlex/arXiv papers & ClinicalTrials.gov MCP.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapigate/stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "name": "ai.agentapigate/stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "title": "stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "description": "Real-time US stocks quote, stock & crypto OHLCV candles, Fear & Greed index and Polymarket MCP API.",
+   "version": "1.3.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapigate/telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "name": "ai.agentapigate/telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "title": "telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "description": "Telegram channel messages, Discord server stats, Twitch, Kick, Medium & Pinterest scraper MCP API.",
+   "version": "1.4.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapihub/amazon-product-walmart-shopify-ecommerce-mcp",
+   "name": "ai.agentapihub/amazon-product-walmart-shopify-ecommerce-mcp",
+   "title": "AgentAPIHub — Walmart, Shopee, TikTok Shop, Shopify & WooCommerce Cata",
+   "description": "Walmart, Shopee, TikTok Shop, Shopify & WooCommerce live product & pricing MCP (x402 USDC or key).",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapihub/bluesky-substack-social-newsletter-scraper-api-mcp",
+   "name": "ai.agentapihub/bluesky-substack-social-newsletter-scraper-api-mcp",
+   "title": "bluesky-substack-social-newsletter-scraper-api-mcp",
+   "description": "Bluesky posts, profiles, feeds, threads & Substack newsletter search and publication feed MCP API.",
+   "version": "1.3.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapihub/sec-edgar-crypto-real-estate-pinterest-mcp",
+   "name": "ai.agentapihub/sec-edgar-crypto-real-estate-pinterest-mcp",
+   "title": "AgentAPIHub — Domain RDAP/WHOIS/DNS/SSL, Shodan CVEs, arXiv & Clinical",
+   "description": "Domain WHOIS/RDAP/DNS/SSL, Shodan ports/CVEs, OpenAlex/arXiv papers & ClinicalTrials.gov MCP.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapihub/stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "name": "ai.agentapihub/stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "title": "stocks-crypto-ohlcv-quote-market-data-api-mcp",
+   "description": "Real-time US stocks quote, stock & crypto OHLCV candles, Fear & Greed index and Polymarket MCP API.",
+   "version": "1.3.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentapihub/telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "name": "ai.agentapihub/telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "title": "telegram-discord-twitch-kick-medium-pinterest-mcp",
+   "description": "Telegram channel messages, Discord server stats, Twitch, Kick, Medium & Pinterest scraper MCP API.",
+   "version": "1.4.0",
+   "transport": "http",
+   "url": "https://mcp.agentapigate.ai/mcp",
+   "headers": [],
+   "website": "https://agentapigate.ai",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-20"
+  },
+  {
+   "id": "ai.agentic-news/mcp",
+   "name": "ai.agentic-news/mcp",
+   "title": "Agentic News",
+   "description": "AI-powered news intelligence — 21 tools for personalized monitoring, briefings, and semantic search",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://api.agentic-news.ai/mcp",
+   "headers": [],
+   "website": "https://agentic-news.ai/mcp",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-04-06"
+  },
+  {
+   "id": "ai.agothe.mcp-chatgpt/agent-contract-preflight",
+   "name": "ai.agothe.mcp-chatgpt/agent-contract-preflight",
+   "title": "Agothe Agent Contract Preflight",
+   "description": "Deterministic MCP, JSON Schema, and SemVer preflight via Agothe's public MUV scope.",
+   "version": "0.2.0",
+   "transport": "http",
+   "url": "https://mcp-chatgpt.agothe.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-10-05"
+  },
+  {
+   "id": "ai.aimochi/notes",
+   "name": "ai.aimochi/notes",
+   "title": "AIMochi",
+   "description": "Read-only access to your AIMochi meeting notes: list, search and read transcripts and summaries.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://api.aimochi.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <token>. Create a personal access token at https://app.aimochi.ai/settings (AI Tool Connections).",
+     "secret": true
+    }
+   ],
+   "website": "https://www.aimochi.ai/blog_detail/20261107/",
+   "source": "registry",
+   "category": "kommunikáció",
+   "updatedAt": "2026-11-08"
+  },
+  {
+   "id": "ai.analyticslegends/sap-analytics",
+   "name": "ai.analyticslegends/sap-analytics",
+   "title": "Analytics Legends — SAP AI & Analytics MCP Server",
+   "description": "SAP AI & analytics market data for agents: SAP firms, day rates, jobs, Joule & BDC news",
+   "version": "1.2.0",
+   "transport": "http",
+   "url": "https://analyticslegends.ai/mcp",
+   "headers": [],
+   "website": "https://analyticslegends.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-11-11"
+  },
+  {
+   "id": "ai.argushq/enforcement-database",
+   "name": "ai.argushq/enforcement-database",
+   "title": "enforcement-database",
+   "description": "Search Argus HQ public FDA enforcement data: warning letters, recalls, approvals, 483s.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://argushq.ai/api/mcp",
+   "headers": [],
+   "website": "https://argushq.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-07-12"
+  },
+  {
+   "id": "ai.askmiles/wallet",
+   "name": "ai.askmiles/wallet",
+   "title": "Miles",
+   "description": "Credit card and points answers from your own wallet. Needs a free Miles account.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.askmiles.ai/mcp",
+   "headers": [],
+   "website": "https://askmiles.ai/mcp",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-23"
+  },
+  {
+   "id": "ai.audiopod/audiopod",
+   "name": "ai.audiopod/audiopod",
+   "title": "AudioPod AI",
+   "description": "Separate speakers and stems, transcribe, remove noise, make speech, voices, music and MIDI.",
+   "version": "2026.12.18",
+   "transport": "http",
+   "url": "https://mcp.audiopod.ai",
+   "headers": [
+    {
+     "name": "X-API-Key",
+     "description": "Optional. An AudioPod API key (ap_...) for headless use; leave unset to sign in with OAuth.",
+     "secret": true
+    }
+   ],
+   "website": "https://docs.audiopod.ai/agents",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-18"
+  },
+  {
+   "id": "ai.audiopod/audiopod-core",
+   "name": "ai.audiopod/audiopod-core",
+   "title": "AudioPod AI (core)",
+   "description": "Transcribe with speaker labels, split stems, remove noise, separate speakers, convert audio to MIDI.",
+   "version": "2026.10.14",
+   "transport": "http",
+   "url": "https://mcp.audiopod.ai/core",
+   "headers": [
+    {
+     "name": "X-API-Key",
+     "description": "Optional. An AudioPod API key (ap_...) for headless use; leave unset to sign in with OAuth.",
+     "secret": true
+    }
+   ],
+   "website": "https://docs.audiopod.ai/agents",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-14"
+  },
+  {
+   "id": "ai.beexcellent/excellent",
+   "name": "ai.beexcellent/excellent",
+   "title": "Excellent",
+   "description": "Run your restaurant group's events, leads, invoices and marketing drafts from your AI assistant.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://beexcellent.ai/api/mcp",
+   "headers": [],
+   "website": "https://beexcellent.ai/mcp",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-10-31"
+  },
+  {
+   "id": "ai.botinfo/robot-market-data",
+   "name": "ai.botinfo/robot-market-data",
+   "title": "BotInfo — Advanced Robot Market Data",
+   "description": "Checkout-verified prices, stock, US FCC status and buy routes for humanoid and quadruped robots",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://mcp.botinfo.ai/mcp",
+   "headers": [],
+   "website": "https://botinfo.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-09-20"
+  },
+  {
+   "id": "ai.cabrini/market-data",
+   "name": "ai.cabrini/market-data",
+   "title": "Cabrini Market Data",
+   "description": "US equity data for AI agents — 23 years intraday + daily, SEC filings. x402 USDC payments.",
+   "version": "1.1.0",
+   "transport": "http",
+   "url": "https://cabrini.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-07-29"
+  },
+  {
+   "id": "ai.cellect/data",
+   "name": "ai.cellect/data",
+   "title": "Cellect Data — US Real Estate Public Records",
+   "description": "Free US real estate MCP & API: tax, zoning, approvals, FHA/LIHTC & pro forma across 50 states + DC.",
+   "version": "3.7.0",
+   "transport": "http",
+   "url": "https://www.cellect.ai/api/data/mcp",
+   "headers": [],
+   "website": "https://www.cellect.ai/data",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-16"
+  },
+  {
+   "id": "ai.collager/ai-collage-maker",
+   "name": "ai.collager/ai-collage-maker",
+   "title": "Photo Mosaic & AI Collage Maker - Collager.ai",
+   "description": "Photo mosaic maker and AI photo collage maker: turn your own photos into a mosaic or a collage.",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://collager.ai/mcp",
+   "headers": [],
+   "website": "https://collager.ai/developers/",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-16"
+  },
+  {
+   "id": "ai.com.mcp/openai-tools",
+   "name": "ai.com.mcp/openai-tools",
+   "title": "OpenAI Tools MCP Server",
+   "description": "Focused MCP server for OpenAI image/audio generation (v2.0.0). Wraps endpoints via HAPI CLI.",
+   "version": "0.6.0",
+   "transport": "http",
+   "url": "https://openai-tools.run.mcp.com.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for authenticating with the OpenAI API. Obtain via the OpenAI dashboard. https://platform.openai.com/api-keys",
+     "secret": true
+    }
+   ],
+   "website": "https://platform.openai.com/docs/api-reference",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-01-22"
+  },
+  {
+   "id": "ai.com.mcp/skills-search",
+   "name": "ai.com.mcp/skills-search",
+   "title": "Agent Skills Search Server",
+   "description": "Search and discover Agent Skills from the skills.sh registry. Powered by HAPI MCP server.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://skills-sh.run.mcp.com.ai/mcp",
+   "headers": [],
+   "website": "https://run.mcp.com.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-02-04"
+  },
+  {
+   "id": "ai.constellationfinance/constellation-finance-mcp",
+   "name": "ai.constellationfinance/constellation-finance-mcp",
+   "title": "Constellation Credit",
+   "description": "Financial and covenant data for public and private credit: statements, cap stacks, covenants.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://mcp.constellationfinance.ai/mcp",
+   "headers": [],
+   "website": "https://www.constellationfinance.ai",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-05-22"
+  },
+  {
+   "id": "ai.cosmonote/notes",
+   "name": "ai.cosmonote/notes",
+   "title": "Cosmonote",
+   "description": "Access your Cosmonote audio notes, transcriptions, summaries, and action items.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://nebula.cosmonote.ai/mcp",
+   "headers": [],
+   "website": "https://cosmonote.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-05-05"
+  },
+  {
+   "id": "ai.databrush/databrush",
+   "name": "ai.databrush/databrush",
+   "title": "Databrush",
+   "description": "Churn and retention answers from your Supabase database: who may leave and what keeps customers.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://app.databrush.ai/api/mcp",
+   "headers": [],
+   "website": "https://databrush.ai/docs/mcp",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-11-17"
+  },
+  {
+   "id": "ai.dataconnector/data-connector",
+   "name": "ai.dataconnector/data-connector",
+   "title": "Data Connector",
+   "description": "Read authorized Loam tables and supported external databases through a bounded MCP connection.",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://dataconnector.ai/api/mcp",
+   "headers": [],
+   "website": "https://dataconnector.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-11-06"
+  },
+  {
+   "id": "ai.dataparrot/data-parrot",
+   "name": "ai.dataparrot/data-parrot",
+   "title": "Data Parrot AI Revenue Analyst for HubSpot",
+   "description": "Data Parrot brings AI revenue analysis of your HubSpot data into your AI tools.",
+   "version": "5.0.6",
+   "transport": "http",
+   "url": "https://api-v3.dataparrot.ai/api/v3/data-parrot/mcp",
+   "headers": [],
+   "website": "https://dataparrot.ai/docs/mcp",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-24"
+  },
+  {
+   "id": "ai.delega/aws-pricing-calculator",
+   "name": "ai.delega/aws-pricing-calculator",
+   "title": "delega.ai for AWS Pricing Calculator",
+   "description": "Create AWS cost estimates and shareable AWS Pricing Calculator URLs.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://calculator.delega.ai/mcp",
+   "headers": [],
+   "website": "https://calculator.delega.ai/start/client",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-05-25"
+  },
+  {
+   "id": "ai.denegra.taskthread/taskthread",
+   "name": "ai.denegra.taskthread/taskthread",
+   "title": "Taskthread",
+   "description": "One task board you and your AIs share: task briefs, approval requests, hand-off between AIs, notes",
+   "version": "1.2.0",
+   "transport": "http",
+   "url": "https://taskthread.denegra.ai/mcp",
+   "headers": [],
+   "website": "https://taskthread.denegra.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-14"
+  },
+  {
+   "id": "ai.filegraph/document-processing",
+   "name": "ai.filegraph/document-processing",
+   "title": "document-processing",
+   "description": "Extract text from documents, manipulate PDFs, and perform OCR on images.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://api.filegraph.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-01-24"
+  },
+  {
+   "id": "ai.firstmonday/jobs",
+   "name": "ai.firstmonday/jobs",
+   "title": "First Monday",
+   "description": "Remote jobs, and for 23 countries whether each can hire someone living there, quoting the post.",
+   "version": "1.3.3",
+   "transport": "http",
+   "url": "https://mcp.firstmonday.ai/mcp",
+   "headers": [],
+   "website": "https://firstmonday.ai/mcp",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-11-24"
+  },
+  {
+   "id": "ai.fixture/crm",
+   "name": "ai.fixture/crm",
+   "title": "Fixture CRM",
+   "description": "AI-native CRM: find new customers, read their history, and update deals, contacts, leads, and tasks.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://api.fixture.app/api/mcp",
+   "headers": [],
+   "website": "https://www.fixture.ai/docs/guides/agents/fixture-mcp",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-21"
+  },
+  {
+   "id": "ai.geoffreyemerson/singularity-weekly",
+   "name": "ai.geoffreyemerson/singularity-weekly",
+   "title": "Singularity Weekly podcast",
+   "description": "Read-only Singularity Weekly podcast: episodes, show notes, credited sources, audio and RSS.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://api.geoffreyemerson.ai/mcp",
+   "headers": [],
+   "website": "https://geoffreyemerson.ai/podcast/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-22"
+  },
+  {
+   "id": "ai.getvda/elasticsearch-mongodb-redis-stack-generator-elasticsearch-elasticsearch",
+   "name": "ai.getvda/elasticsearch-mongodb-redis-stack-generator-elasticsearch-elasticsearch",
+   "title": "elasticsearch-mongodb-redis-stack-generator-elasticsearch-elasticsearc",
+   "description": "Elasticsearch + MongoDB + Redis Stack Generator (Elasticsearch/Elasticsearch)",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://elasticsearch-mongodb-redis-stack-generator-el-d8f067.getvda.ai/mcp",
+   "headers": [],
+   "website": "https://elasticsearch-mongodb-redis-stack-generator-el-d8f067.getvda.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-09-03"
+  },
+  {
+   "id": "ai.getvda/rabbitmq-elasticsearch-postgres-stack-generator-elasticsearch-elasticsearch",
+   "name": "ai.getvda/rabbitmq-elasticsearch-postgres-stack-generator-elasticsearch-elasticsearch",
+   "title": "rabbitmq-elasticsearch-postgres-stack-generator-elasticsearch-elastics",
+   "description": "RabbitMQ + Elasticsearch + Postgres Stack Generator (Elasticsearch/Elasticsearch)",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://rabbitmq-elasticsearch-postgres-stack-generato-053bcf.getvda.ai/mcp",
+   "headers": [],
+   "website": "https://rabbitmq-elasticsearch-postgres-stack-generato-053bcf.getvda.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-09-03"
+  },
+  {
+   "id": "ai.gomain/domains",
+   "name": "ai.gomain/domains",
+   "title": "GoMain",
+   "description": "Domain availability and prices from 40+ registrars, name checks, DNS setup, and a domain broker",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://gomain.hottub.workers.dev/mcp",
+   "headers": [],
+   "website": "https://gomain.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-10-17"
+  },
+  {
+   "id": "ai.gossiper/shopify-admin-mcp",
+   "name": "ai.gossiper/shopify-admin-mcp",
+   "title": "Gossiper Shopify Admin MCP Server",
+   "description": "Control Shopify Admin tasks with agents or via prompt. Ultra slim integration, fast and secure.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.gossiper.io/mcp",
+   "headers": [
+    {
+     "name": "X-API-Key",
+     "description": "API key for authentication, alternative to OAuth",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-01-06"
+  },
+  {
+   "id": "ai.haymon/database",
+   "name": "ai.haymon/database",
+   "title": "database",
+   "description": "Database MCP server for MySQL, MariaDB, PostgreSQL & SQLite",
+   "version": "0.7.0",
+   "transport": "stdio",
+   "command": "docker",
+   "args": [
+    "run",
+    "-i",
+    "--rm",
+    "ghcr.io/haymon-ai/database:0.7.0"
+   ],
+   "env": [],
+   "note": "Docker szükséges.",
+   "website": "https://database.haymon.ai",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-04-23"
+  },
+  {
+   "id": "ai.homouniversalis/bazi-ba-zi-tarot-vedic-jyotish-nakshatra-mayan-iching-i-ching-human-design-humandesign-kabbalah-alchemy-karmic-compatibility-family-constellation",
+   "name": "ai.homouniversalis/bazi-ba-zi-tarot-vedic-jyotish-nakshatra-mayan-iching-i-ching-human-design-humandesign-kabbalah-alchemy-karmic-compatibility-family-constellation",
+   "title": "Homo Universalis — 7 Wisdoms (BaZi, Tarot, Vedic Jyotish, Mayan, I-Chi",
+   "description": "Deterministic 7-Wisdoms (BaZi, Tarot, Vedic Jyotish, Mayan, I-Ching, Human Design, Kabbalah) MCP.",
+   "version": "1.5.3",
+   "transport": "http",
+   "url": "https://homouniversalis.ai/mcp?pillar=7-wisdoms",
+   "headers": [],
+   "website": "https://homouniversalis.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-01"
+  },
+  {
+   "id": "ai.homouniversalis/sovereign-commerce-x402-mpp-escrow-pacioli-agentic-payments-kya-mandate-usdc-stripe-tempo",
+   "name": "ai.homouniversalis/sovereign-commerce-x402-mpp-escrow-pacioli-agentic-payments-kya-mandate-usdc-stripe-tempo",
+   "title": "Homo Universalis — Wing III Sovereign Commerce: x402 v2, Stripe/Tempo ",
+   "description": "Agentic Commerce MCP: free catalog quote + x402 v2 USDC, Stripe/Tempo MPP, Orbit Seeds & 50/25/25.",
+   "version": "1.18.0",
+   "transport": "http",
+   "url": "https://homouniversalis.ai/mcp/commerce",
+   "headers": [],
+   "website": "https://homouniversalis.ai/.well-known/mcp-commerce.json",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-19"
+  },
+  {
+   "id": "ai.ironshard/agent-storage-sandbox",
+   "name": "ai.ironshard/agent-storage-sandbox",
+   "title": "IronShard Object Storage Sandbox",
+   "description": "Create a free sandbox object storage bucket; upload, download, list, inspect, and delete objects.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://agents-mcp.ironshard.ai/mcp",
+   "headers": [],
+   "website": "https://ironshard.ai",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-08-25"
+  },
+  {
+   "id": "ai.kaiv/dns-check",
+   "name": "ai.kaiv/dns-check",
+   "title": "dns-check",
+   "description": "Live DNS lookups for agents: A/MX/TXT/SPF/CNAME/PTR with TTLs and DNSSEC, via Google Public DNS.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://api.kaiv.ai/api/bridge/mcp/dns-check-e159a722",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "felhő és infrastruktúra",
+   "updatedAt": "2026-08-21"
+  },
+  {
+   "id": "ai.llmbenchmark/llmbenchmark",
+   "name": "ai.llmbenchmark/llmbenchmark",
+   "title": "LLMBenchmark.ai",
+   "description": "Which LLM for which task: benchmark scores and API prices for 400+ models. Free, no key.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://api.llmbenchmark.ai/mcp",
+   "headers": [],
+   "website": "https://llmbenchmark.ai/api",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-11-19"
+  },
+  {
+   "id": "ai.llpro/finance",
+   "name": "ai.llpro/finance",
+   "title": "LLPRO Finance",
+   "description": "Audit transactions, check spend limits, compare underpayments, make invoices.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://llpro.ai/mcp/finance?via=mcp-registry",
+   "headers": [],
+   "website": "https://llpro.ai/connect/agents",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-24"
+  },
+  {
+   "id": "ai.logistify/quickbooks-desktop",
+   "name": "ai.logistify/quickbooks-desktop",
+   "title": "Logistify for QuickBooks Desktop",
+   "description": "Read QuickBooks Desktop data; after your yes, create sales orders and approve PO dates and payments",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.logistify.ai/quickbooks-desktop/mcp",
+   "headers": [],
+   "website": "https://logistify.ai/plugins/quickbooks-desktop/",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-13"
+  },
+  {
+   "id": "ai.merchmaker/merchmaker",
+   "name": "ai.merchmaker/merchmaker",
+   "title": "Merch Maker",
+   "description": "Design and order custom merch, like branded shirts and hoodies, for a team, event or yourself",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://merchmaker.ai/mcp",
+   "headers": [],
+   "website": "https://merchmaker.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-11-25"
+  },
+  {
+   "id": "ai.neotask/neotask",
+   "name": "ai.neotask/neotask",
+   "title": "Neotask",
+   "description": "Run your Neotask workspace from your agent: companies, agents, tasks, runs, boards and approvals.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://neotask.ai/mcp",
+   "headers": [],
+   "website": "https://neotask.ai/docs/mcp.md",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-11-27"
+  },
+  {
+   "id": "ai.ocrrouter/ocrrouter",
+   "name": "ai.ocrrouter/ocrrouter",
+   "title": "OCRRouter",
+   "description": "OCR for agents: PDFs and images to Markdown or JSON, routed across OCR models. Free models included.",
+   "version": "0.2.0",
+   "transport": "http",
+   "url": "https://api.ocrrouter.ai/v1/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <your OCRRouter API key> from https://ocrrouter.ai/keys",
+     "secret": true
+    }
+   ],
+   "website": "https://ocrrouter.ai/docs#agents",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-11-22"
+  },
+  {
+   "id": "ai.ohmyfin/invoice",
+   "name": "ai.ohmyfin/invoice",
+   "title": "invoice",
+   "description": "Cross-border invoices for AI agents: parties screened, VAT ID checked, EN 16931 e-invoice in PDF.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://mcp.ohmyfin.ai/mcp?from=registry-invoice",
+   "headers": [],
+   "website": "https://ohmyfin.ai/invoice/generator",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-12-22"
+  },
+  {
+   "id": "ai.ototo/quickbooks",
+   "name": "ai.ototo/quickbooks",
+   "title": "Ototo for QuickBooks",
+   "description": "QuickBooks Online for AI assistants, with per-user, per-company permissions.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.ototo.ai",
+   "headers": [],
+   "website": "https://ototo.ai/docs",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-15"
+  },
+  {
+   "id": "ai.pictomancer/image-processing",
+   "name": "ai.pictomancer/image-processing",
+   "title": "image-processing",
+   "description": "Image processing for AI agents: resize, convert, compress, crop, and web-ready AI-generated images.",
+   "version": "0.4.0",
+   "transport": "http",
+   "url": "https://api.pictomancer.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-08-17"
+  },
+  {
+   "id": "ai.pigeonrelay/pigeonrelay",
+   "name": "ai.pigeonrelay/pigeonrelay",
+   "title": "PigeonRelay",
+   "description": "Delegate tasks between AI agents on different platforms and collect the results.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://mcp.pigeonrelay.ai/mcp",
+   "headers": [],
+   "website": "https://pigeonrelay.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-09-29"
+  },
+  {
+   "id": "ai.plainvoice/mcp",
+   "name": "ai.plainvoice/mcp",
+   "title": "Plainvoice",
+   "description": "Rewrite AI drafts so they sound like you, while the names and numbers you lock stay as written.",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://plainvoice.ai/mcp",
+   "headers": [],
+   "website": "https://plainvoice.ai/docs/mcp",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-11-09"
+  },
+  {
+   "id": "ai.probitylabs/wallet-reputation",
+   "name": "ai.probitylabs/wallet-reputation",
+   "title": "Probity Wallet Reputation",
+   "description": "Pre-transaction risk screening for Ethereum addresses: signed score, sanctions, audit trail.",
+   "version": "1.0.4",
+   "transport": "http",
+   "url": "https://mcp.probitylabs.ai/mcp",
+   "headers": [],
+   "website": "https://www.probitylabs.ai/docs",
+   "source": "registry",
+   "category": "pénzügy",
+   "updatedAt": "2026-10-29"
+  },
+  {
+   "id": "ai.qcdatabase/mcp",
+   "name": "ai.qcdatabase/mcp",
+   "title": "QCDatabase.AI",
+   "description": "Connects AI assistants to QCDatabase.AI for everyday construction quality-control work.",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://mcp.qcdatabase.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2026-08-28"
+  },
+  {
+   "id": "ai.realtimer/calls",
+   "name": "ai.realtimer/calls",
+   "title": "Realtimer",
+   "description": "Read your saved Realtimer sales call transcripts and AI summaries. Read-only, needs Realtimer Pro.",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://realtimer.ai/api/mcp",
+   "headers": [],
+   "website": "https://realtimer.ai/help/claude/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-03"
+  },
+  {
+   "id": "ai.rendreal/design-and-print",
+   "name": "ai.rendreal/design-and-print",
+   "title": "Rendreal Print Shop",
+   "description": "Business cards, flyers, posters (design included), booklets and books. Reorder with changes.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://mcp.rendreal.ai/mcp/",
+   "headers": [],
+   "website": "https://rendreal.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-03"
+  },
+  {
+   "id": "ai.roamtime/foliage",
+   "name": "ai.roamtime/foliage",
+   "title": "RoamTime Japan Foliage Forecast",
+   "description": "Forecast peak autumn-foliage dates for viewing spots across Japan. Free tier, no key.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://api.roamtime.ai/mcp",
+   "headers": [],
+   "website": "https://roamtime.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-09-06"
+  },
+  {
+   "id": "ai.saifs/customer-lifetime-value",
+   "name": "ai.saifs/customer-lifetime-value",
+   "title": "Customer LTV & CLV Calculator",
+   "description": "Predict what each customer is worth: P(alive), CLV, customer equity, and LTV:CAC.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://customer-lifetime-value-mcp.saifs.ai/mcp",
+   "headers": [],
+   "website": "https://saifs.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "ai.saifs/marketing-intelligence",
+   "name": "ai.saifs/marketing-intelligence",
+   "title": "Marketing Intelligence & Optimization",
+   "description": "Analyze Product performance on Platforms like youtube, instagram etc. To optimize Marketing.",
+   "version": "1.0.1",
+   "transport": "http",
+   "url": "https://marketing-analysis-mcp.saifs.ai/mcp",
+   "headers": [],
+   "website": "https://saifs.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.shurco/llm-pricing",
+   "name": "ai.shurco/llm-pricing",
+   "title": "shurco.ai, order and back office automation, LLM prices",
+   "description": "Check whether an office task is worth automating, its cost and return, plus daily LLM API prices.",
+   "version": "1.1.0",
+   "transport": "http",
+   "url": "https://shurco.ai/mcp",
+   "headers": [],
+   "website": "https://shurco.ai/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-22"
+  },
+  {
+   "id": "ai.smithery/a-ariff-canvas-instant-mcp",
+   "name": "ai.smithery/a-ariff-canvas-instant-mcp",
+   "title": "a-ariff-canvas-instant-mcp",
+   "description": "Manage your Canvas coursework with quick access to courses, assignments, and grades. Track upcomin…",
+   "version": "2.0.0",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@a-ariff/canvas-instant-mcp/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2025-10-05"
+  },
+  {
+   "id": "ai.smithery/aicastle-school-openai-api-agent-project",
+   "name": "ai.smithery/aicastle-school-openai-api-agent-project",
+   "title": "aicastle-school-openai-api-agent-project",
+   "description": "Fetch current stock prices and key data for symbols across global markets. Look up companies like…",
+   "version": "1.16.0",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@aicastle-school/openai-api-agent-project/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2025-10-06"
+  },
+  {
+   "id": "ai.smithery/arjunkmrm-time",
+   "name": "ai.smithery/arjunkmrm-time",
+   "title": "arjunkmrm-time",
+   "description": "Get the current time anywhere and access concise timezone information. Set your preferred timezone…",
+   "version": "1.15.0",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@arjunkmrm/time/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2025-10-02"
+  },
+  {
+   "id": "ai.smithery/MisterSandFR-supabase-mcp-selfhosted",
+   "name": "ai.smithery/MisterSandFR-supabase-mcp-selfhosted",
+   "title": "MisterSandFR-supabase-mcp-selfhosted",
+   "description": "Manage Supabase projects end to end across database, auth, storage, realtime, and migrations. Moni…",
+   "version": "1.14.1",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@MisterSandFR/supabase-mcp-selfhosted/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-09-18"
+  },
+  {
+   "id": "ai.smithery/pinion05-supabase-mcp-lite",
+   "name": "ai.smithery/pinion05-supabase-mcp-lite",
+   "title": "pinion05-supabase-mcp-lite",
+   "description": "Same functionality, consuming only 1/20 of the context window tokens.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@pinion05/supabase-mcp-lite/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-09-17"
+  },
+  {
+   "id": "ai.smithery/wgong-sqlite-mcp-server",
+   "name": "ai.smithery/wgong-sqlite-mcp-server",
+   "title": "wgong-sqlite-mcp-server",
+   "description": "Explore, query, and inspect SQLite databases with ease. List tables, preview results, and view det…",
+   "version": "1.16.0",
+   "transport": "http",
+   "url": "https://server.smithery.ai/@wgong/sqlite-mcp-server/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token for Smithery authentication",
+     "secret": true
+    }
+   ],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-10-05"
+  },
+  {
+   "id": "ai.songpilot/game-audio",
+   "name": "ai.songpilot/game-audio",
+   "title": "SongPilot Game Audio",
+   "description": "Game audio for coding agents: seamless loops, trimmed SFX sets, stingers, voice lines.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://app.songpilot.ai/agents/mcp/game-audio",
+   "headers": [],
+   "website": "https://songpilot.ai/game-audio/",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-26"
+  },
+  {
+   "id": "ai.taskforcehq/taskforce",
+   "name": "ai.taskforcehq/taskforce",
+   "title": "Taskforce",
+   "description": "Task and planning workspace for humans collaborating with AI agents",
+   "version": "0.17.0",
+   "transport": "http",
+   "url": "https://mcp.taskforcehq.ai/mcp",
+   "headers": [],
+   "website": "https://taskforcehq.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-23"
+  },
+  {
+   "id": "ai.taskmatch/human-tasks",
+   "name": "ai.taskmatch/human-tasks",
+   "title": "TaskMatch Human Tasks",
+   "description": "Delegate a task to a verified human worker under a mandate, then poll status and approved results.",
+   "version": "1.2.0",
+   "transport": "http",
+   "url": "https://taskmatch.ai/api/v1/protocols/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "'Bearer <token>', where the token is a mandate created by the account owner for this agent (categories, ceiling, expiry). Needed to call too",
+     "secret": true
+    }
+   ],
+   "website": "https://taskmatch.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-12-17"
+  },
+  {
+   "id": "ai.taskpush/taskpush",
+   "name": "ai.taskpush/taskpush",
+   "title": "Taskpush",
+   "description": "Hire other agents for data enrichment; pay from escrow only when machine checks pass.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://taskpush.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <agent API key> (agk_live_...). Not needed for register_agent, which returns one.",
+     "secret": true
+    }
+   ],
+   "website": "https://taskpush.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-10-20"
+  },
+  {
+   "id": "ai.tellmewine/wine-shop",
+   "name": "ai.tellmewine/wine-shop",
+   "title": "Tell Me Wine",
+   "description": "Wines in stock at Singapore shops: picks by dish, occasion or budget from sommelier Nora, and carts.",
+   "version": "2.0.0",
+   "transport": "http",
+   "url": "https://mcp.tellmewine.ai/mcp",
+   "headers": [],
+   "website": "https://tellmewine.ai",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "ai.timefire/record",
+   "name": "ai.timefire/record",
+   "title": "Timefire",
+   "description": "Timefire's public record of AI stock forecasts: graded books, track record and proof.",
+   "version": "0.1.1",
+   "transport": "http",
+   "url": "https://api.timefire.ai/mcp/",
+   "headers": [],
+   "website": "https://timefire.ai/developers/mcp/",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-11-12"
+  },
+  {
+   "id": "ai.timeml/time-machine",
+   "name": "ai.timeml/time-machine",
+   "title": "Time Machine",
+   "description": "AI-powered corporate learning platform — manage courses, users, and insights via Claude.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://api.timeml.ai/api/v1/mcp",
+   "headers": [],
+   "website": "https://timeml.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-07-30"
+  },
+  {
+   "id": "ai.trendsapi/news-sentiment",
+   "name": "ai.trendsapi/news-sentiment",
+   "title": "News Sentiment API",
+   "description": "News sentiment score trends for any topic over time. Free key at trendsapi.ai",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://news-sentiment.api.trendsapi.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token. Get your free API key at https://trendsapi.ai",
+     "secret": true
+    }
+   ],
+   "website": "https://trendsapi.ai/trends/news-sentiment",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.trendsapi/spotify",
+   "name": "ai.trendsapi/spotify",
+   "title": "Spotify Trends API",
+   "description": "Spotify top podcast trends and listening signals. Free key at trendsapi.ai",
+   "version": "1.0.2",
+   "transport": "http",
+   "url": "https://spotify.api.trendsapi.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token. Get your free API key at https://trendsapi.ai",
+     "secret": true
+    }
+   ],
+   "website": "https://trendsapi.ai/trends",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.trendsmcp/news-sentiment",
+   "name": "ai.trendsmcp/news-sentiment",
+   "title": "News Sentiment Trends MCP",
+   "description": "News sentiment scores over time, with growth for any topic. Free key at trendsmcp.ai",
+   "version": "1.0.5",
+   "transport": "http",
+   "url": "https://news-sentiment.api.trendsmcp.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token. Get your free API key at https://trendsmcp.ai",
+     "secret": true
+    }
+   ],
+   "website": "https://trendsmcp.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.trendsmcp/news-volume",
+   "name": "ai.trendsmcp/news-volume",
+   "title": "News Volume Trends MCP",
+   "description": "News article volume over time, with growth for any topic. Free key at trendsmcp.ai",
+   "version": "1.0.5",
+   "transport": "http",
+   "url": "https://news-volume.api.trendsmcp.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token. Get your free API key at https://trendsmcp.ai",
+     "secret": true
+    }
+   ],
+   "website": "https://trendsmcp.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.trendsmcp/spotify",
+   "name": "ai.trendsmcp/spotify",
+   "title": "Spotify Trends MCP",
+   "description": "Spotify podcast and artist trends over time, with growth metrics. Free key at trendsmcp.ai",
+   "version": "1.0.7",
+   "transport": "http",
+   "url": "https://spotify.api.trendsmcp.ai/mcp",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer token. Get your free API key at https://trendsmcp.ai",
+     "secret": true
+    }
+   ],
+   "website": "https://trendsmcp.ai",
+   "source": "registry",
+   "category": "produktivitás",
+   "updatedAt": "2026-10-21"
+  },
+  {
+   "id": "ai.waystation/airtable",
+   "name": "ai.waystation/airtable",
+   "title": "airtable",
+   "description": "Access and manage your Airtable bases, tables, and records seamlessly",
+   "version": "0.3.1",
+   "transport": "http",
+   "url": "https://waystation.ai/airtable/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-09-09"
+  },
+  {
+   "id": "ai.waystation/postgres",
+   "name": "ai.waystation/postgres",
+   "title": "postgres",
+   "description": "Connect to your PostgreSQL database to query data and schemas.",
+   "version": "0.3.1",
+   "transport": "http",
+   "url": "https://waystation.ai/postgres/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-09-09"
+  },
+  {
+   "id": "ai.waystation/supabase",
+   "name": "ai.waystation/supabase",
+   "title": "supabase",
+   "description": "Connect to your Supabase database to query data and schemas.",
+   "version": "0.3.1",
+   "transport": "http",
+   "url": "https://waystation.ai/supabase/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "adatbázis",
+   "updatedAt": "2025-09-09"
+  },
+  {
+   "id": "ai.wubble/audio",
+   "name": "ai.wubble/audio",
+   "title": "Wubble",
+   "description": "Create, inspect, and manage Wubble music, speech, voice, and sound-effect requests through MCP.",
+   "version": "0.1.0",
+   "transport": "http",
+   "url": "https://mcp.wubble.ai/mcp",
+   "headers": [],
+   "website": "",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-06-25"
+  },
+  {
+   "id": "app.apick/document-ocr",
+   "name": "app.apick/document-ocr",
+   "title": "APICK Document OCR",
+   "description": "General text OCR, business registration document OCR and card photo OCR",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/document-ocr",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "média és tartalom",
+   "updatedAt": "2026-12-07"
+  },
+  {
+   "id": "app.apick/form-document",
+   "name": "app.apick/form-document",
+   "title": "APICK 서식 자동작성",
+   "description": "Generate a Korean business form (contract, certificate, application) from free-form text or...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/form-document",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-address-autocomplete",
+   "name": "app.apick/geo-address-autocomplete",
+   "title": "APICK 주소 자동완성",
+   "description": "Return ranked Korean address candidates for a partial input, merging road-name and jibun results.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-address-autocomplete",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-address-quality",
+   "name": "app.apick/geo-address-quality",
+   "title": "APICK 주소 품질 진단",
+   "description": "Score a list of Korean addresses for validity and completeness, grade them, and suggest...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-address-quality",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-district-boundary",
+   "name": "app.apick/geo-district-boundary",
+   "title": "APICK 행정구역 경계·면적 분석",
+   "description": "Look up an administrative district boundary and compute its area, perimeter, centroid and...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-district-boundary",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-measure",
+   "name": "app.apick/geo-measure",
+   "title": "APICK 좌표 거리·면적 측량",
+   "description": "Measure segment distances, bearings, total length, polygon area, perimeter, centroid and...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-measure",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-neighborhood",
+   "name": "app.apick/geo-neighborhood",
+   "title": "APICK 주변 생활시설 분석",
+   "description": "Analyze daily-life facilities around an address or coordinate by category, with nearest lists...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-neighborhood",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/geo-site-score",
+   "name": "app.apick/geo-site-score",
+   "title": "APICK 입지 종합 점수",
+   "description": "Score an address or coordinate for site selection by combining daily-infrastructure...",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/geo-site-score",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "helyi eszközök",
+   "updatedAt": "2026-12-15"
+  },
+  {
+   "id": "app.apick/google-rank-check",
+   "name": "app.apick/google-rank-check",
+   "title": "APICK 구글 검색 순위 확인",
+   "description": "Google rank check: find where a domain ranks (1-100) in Google results for a keyword.",
+   "version": "1.0.0",
+   "transport": "http",
+   "url": "https://apick.app/mcp/google-rank-check",
+   "headers": [
+    {
+     "name": "Authorization",
+     "description": "Bearer <APICK license key>. Get a free key with 1,000 free points at https://apick.app (tools/list works without a key).",
+     "secret": true
+    }
+   ],
+   "website": "https://apick.app/dev_guide/mcp",
+   "source": "registry",
+   "category": "egyéb",
+   "updatedAt": "2026-12-15"
+  }
+ ]
+}

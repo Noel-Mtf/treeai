@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;touch-action:none}
+  #wrap{position:fixed;inset:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px;pointer-events:none;font-weight:700}
+  .hud-box{background:rgba(10,18,40,.55);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:7px 12px;backdrop-filter:blur(6px);font-size:14px;line-height:1.25;display:inline-block;margin-right:8px}
+  .hud-box b{font-size:19px;color:#ffd166;text-shadow:0 0 12px rgba(255,190,80,.6)}
+  .hud-right{display:flex;gap:8px;pointer-events:auto}
+  .hud-btn{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.24);background:rgba(10,18,40,.6);color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .hud-btn:active{transform:scale(.94)}
+  #lives{display:inline-flex;gap:5px;margin-left:8px;vertical-align:middle}
+  .heart{width:15px;height:15px;background:#ff4d6d;clip-path:polygon(50% 100%,0 38%,10% 12%,30% 6%,50% 24%,70% 6%,90% 12%,100% 38%);filter:drop-shadow(0 0 6px rgba(255,80,110,.8))}
+  .heart.off{background:#3a4258;filter:none}
+  .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 35%,rgba(120,60,140,.7),rgba(6,8,22,.94));backdrop-filter:blur(3px);transition:opacity .25s;z-index:6}
+  .ov.hide{opacity:0;pointer-events:none}
+  .ov h1{margin:0;font-size:clamp(28px,7vw,46px);background:linear-gradient(90deg,#ffd166,#ff8c42,#ff6b9a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,150,90,.5))}
+  .ov p{margin:0;max-width:470px;color:#d6d2ea;font-size:15px;line-height:1.45}
+  .ov .big{font-size:40px;font-weight:800;color:#ffd166;text-shadow:0 0 18px rgba(255,190,80,.6)}
+  .btn{border:0;border-radius:999px;padding:14px 34px;font-size:17px;font-weight:800;color:#1c0b04;background:linear-gradient(135deg,#ffd166,#ff8c42);box-shadow:0 8px 30px rgba(255,150,80,.42);cursor:pointer}
+  .btn:active{transform:scale(.96)}
+  .keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;color:#c9bfe0;font-size:13px}
+  .key{border:1px solid rgba(255,200,150,.3);border-radius:8px;padding:4px 9px;background:rgba(40,24,50,.6)}
+  #touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:18px 20px 26px;pointer-events:none;z-index:4}
+  .tbtn{width:78px;height:78px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(24,18,44,.5);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);pointer-events:auto;touch-action:none;user-select:none}
+  .tbtn.jump{width:96px;height:96px;background:rgba(255,190,90,.28);border-color:rgba(255,200,110,.6);font-size:32px}
+  .tbtn.down{transform:scale(.93);background:rgba(255,190,90,.5)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div>
+      <span class="hud-box">Pont <b id="score">0</b></span><span class="hud-box">Szint <b id="level">1</b></span><span class="hud-box">Táv <b id="dist" style="color:#7ff0ff">0 m</b></span>
+      <div style="margin-top:8px"><span id="lives"></span></div>
+    </div>
+    <div class="hud-right">
+      <button class="hud-btn" id="btnSound" title="Hang">🔊</button>
+      <button class="hud-btn" id="btnPause" title="Szünet">⏸</button>
+    </div>
+  </div>
+  <div id="touch">
+    <div><div class="tbtn" id="tSlide">⤓</div></div>
+    <div><div class="tbtn jump" id="tJump">⤒</div></div>
+  </div>
+  <div class="ov" id="ovStart">
+    <h1>{{TITLE}}</h1>
+    <p>Fuss, ameddig a lábad bírja! Ugorj át a ládákon és a tüskés akadályokon (dupla ugrás is van), csússz el a lebegő drónok alatt, és szedd össze az érméket. Egyre gyorsulsz – minden 350 méter új szint.</p>
+    <button class="btn" id="btnStart">Játék indítása</button>
+    <div class="keys"><span class="key">Szóköz / ↑: ugrás (dupla)</span><span class="key">↓: csúszás</span><span class="key">Érintés: koppints / húzd le</span><span class="key">P: szünet</span></div>
+  </div>
+  <div class="ov hide" id="ovOver">
+    <h1>Játék vége</h1>
+    <div class="big" id="finalScore">0</div>
+    <p id="overMsg"></p>
+    <button class="btn" id="btnAgain">Újra</button>
+  </div>
+  <div class="ov hide" id="ovPause">
+    <h1>Szünet</h1>
+    <p>A futás megáll.</p>
+    <button class="btn" id="btnResume">Folytatás</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var TITLE = '{{TITLE}}';
+  var cvs = document.getElementById('c');
+  var ctx = cvs.getContext('2d');
+  var W = 0, H = 0, DPR = 1, VH = 540, VW = 960, SC = 1;
+  var GROUND = 446;
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+    SC = H / VH; VW = Math.min(1200, Math.max(620, W / SC));
+  }
+  window.addEventListener('resize', resize); resize();
+
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('ta-futkos-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('ta-futkos-' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var best = Number(store.get('best', 0)) || 0;
+  var muted = !!store.get('muted', false);
+
+  /* ---------- hang ---------- */
+  var AC = null;
+  function ac() { if (AC) return AC; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } return AC; }
+  function resumeAudio() { try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) {} }
+  function tone(f1, f2, dur, type, vol) {
+    var a = ac(); if (!a || muted) return; var t = a.currentTime; var o = a.createOscillator(); var g = a.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dur, vol, cut) {
+    var a = ac(); if (!a || muted) return; var n = Math.floor(a.sampleRate * dur); var b = a.createBuffer(1, n, a.sampleRate); var d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 1.8);
+    var s = a.createBufferSource(); s.buffer = b; var g = a.createGain(); g.gain.value = vol || 0.16;
+    var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(cut || 1400, a.currentTime); f.frequency.exponentialRampToValueAtTime(160, a.currentTime + dur);
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+  }
+  function sfxJump() { tone(340, 680, 0.13, 'sine', 0.1); }
+  function sfxJump2() { tone(520, 900, 0.12, 'triangle', 0.09); }
+  function sfxSlide() { noise(0.28, 0.12, 1200); }
+  function sfxCoin() { tone(1046, 1046, 0.055, 'square', 0.05); setTimeout(function () { tone(1568, 1568, 0.1, 'square', 0.05); }, 55); }
+  function sfxHit() { tone(220, 70, 0.3, 'sawtooth', 0.12); noise(0.22, 0.14, 900); }
+  function sfxLevel() { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { tone(f, f * 1.01, 0.15, 'triangle', 0.09); }, i * 85); }); }
+  function sfxOver() { [392, 330, 262, 196].forEach(function (f, i) { setTimeout(function () { tone(f, f * 0.7, 0.32, 'sawtooth', 0.1); }, i * 140); }); }
+
+  /* ---------- állapot ---------- */
+  var G = {
+    state: 'menu', score: 0, level: 1, lives: 3, dist: 0, speed: 380, coins: 0, t: 0, shake: 0, flash: 0,
+    player: { x: 150, y: GROUND, vy: 0, onGround: true, jumps: 0, slide: 0, inv: 0, run: 0, duck: 1 },
+    obs: [], coinsArr: [], parts: [], nextSpawn: 520, spawnGap: 520, clouds: [], stars: []
+  };
+  var jumpPressed = false, slideHeld = false;
+  var jumpHeld = false;
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function syncHud() {
+    document.getElementById('score').textContent = G.score;
+    document.getElementById('level').textContent = G.level;
+    document.getElementById('dist').textContent = Math.floor(G.dist / 10) + ' m';
+    var h = ''; for (var i = 0; i < 3; i++) h += '<span class="heart' + (i < G.lives ? '' : ' off') + '"></span>';
+    document.getElementById('lives').innerHTML = h;
+  }
+  function show(id, on) { document.getElementById(id).classList[on ? 'remove' : 'add']('hide'); }
+
+  function reset() {
+    G.score = 0; G.level = 1; G.lives = 3; G.dist = 0; G.speed = 380; G.coins = 0; G.t = 0; G.shake = 0; G.flash = 0;
+    G.obs = []; G.coinsArr = []; G.parts = []; G.nextSpawn = 560; G.spawnGap = 520;
+    G.player = { x: 150, y: GROUND, vy: 0, onGround: true, jumps: 0, slide: 0, inv: 1.0, run: 0, duck: 1 };
+    syncHud();
+  }
+  function start() {
+    resumeAudio(); reset(); G.state = 'playing';
+    show('ovStart', false); show('ovOver', false); show('ovPause', false);
+    sfxLevel();
+  }
+  function pause() { if (G.state !== 'playing') return; G.state = 'paused'; show('ovPause', true); }
+  function resume() { if (G.state !== 'paused') return; G.state = 'playing'; show('ovPause', false); resumeAudio(); }
+  function gameOver() {
+    G.state = 'over';
+    if (G.score > best) { best = G.score; store.set('best', best); }
+    document.getElementById('finalScore').textContent = G.score;
+    document.getElementById('overMsg').textContent = 'Rekord: ' + best + ' · Táv: ' + Math.floor(G.dist / 10) + ' m · Érmék: ' + G.coins + ' · Szint: ' + G.level;
+    show('ovOver', true); sfxOver();
+    if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) {} }
+  }
+  function burst(x, y, n, cols, spd, life, grav) {
+    for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, v = rnd(spd * 0.3, spd); G.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: rnd(life * 0.5, life), max: life, col: cols[i % cols.length], s: rnd(1.8, 4.4), g: grav == null ? 300 : grav }); }
+    if (G.parts.length > 420) G.parts.splice(0, G.parts.length - 420);
+  }
+
+  /* ---------- akadályok ---------- */
+  function spawnPattern() {
+    var x = VW + 60;
+    var lv = G.level, r = Math.random();
+    if (r < 0.3) {
+      var h = 46 + Math.min(40, lv * 4 + rnd(0, 16));
+      G.obs.push({ kind: 'crate', x: x, y: GROUND - h, w: 46 + rnd(0, 14), h: h });
+    } else if (r < 0.55) {
+      G.obs.push({ kind: 'spike', x: x, y: GROUND - 28, w: 74 + rnd(0, 30), h: 28 });
+    } else if (r < 0.78) {
+      G.obs.push({ kind: 'drone', x: x, y: GROUND - 96, w: 62, h: 40, t: rnd(0, 6) });
+      if (Math.random() < 0.4) G.obs.push({ kind: 'crate', x: x + 330, y: GROUND - 52, w: 48, h: 52 });
+    } else {
+      var h2 = 96 + Math.min(40, lv * 3);
+      G.obs.push({ kind: 'wall', x: x, y: GROUND - h2, w: 52, h: h2 });
+    }
+    // érmék
+    var cn = Math.floor(rnd(3, 7));
+    var baseY = GROUND - 120 - rnd(0, 50);
+    for (var i = 0; i < cn; i++) G.coinsArr.push({ x: x + 150 + i * 46, y: baseY - Math.sin(i / Math.max(1, cn - 1) * Math.PI) * 60, got: false });
+    if (Math.random() < 0.4) { for (var j = 0; j < 4; j++) G.coinsArr.push({ x: x + 300 + j * 40, y: GROUND - 36, got: false }); }
+  }
+  function hurt() {
+    var p = G.player; if (p.inv > 0 || G.state !== 'playing') return;
+    G.lives--; p.inv = 1.5; G.shake = 14; G.flash = 0.45; G.speed = Math.max(300, G.speed * 0.8);
+    burst(p.x + 10, p.y - 30, 30, ['#ff6b9a', '#ffd166', '#ffffff'], 300, 0.7, 420);
+    sfxHit(); if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+    syncHud();
+    if (G.lives <= 0) gameOver();
+  }
+
+  function update(dt) {
+    G.t += dt;
+    var p = G.player;
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 40);
+    if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 1.6);
+    if (p.inv > 0) p.inv -= dt;
+    // sebesség és távolság
+    G.speed = Math.min(760, G.speed + dt * 7);
+    var sp = G.speed * (p.inv > 1.1 ? 0.5 : 1);
+    G.dist += sp * dt;
+    G.score = Math.floor(G.dist / 10) + G.coins * 10;
+    var nl = 1 + Math.floor(G.dist / 3500);
+    if (nl > G.level) {
+      G.level = nl; G.flash = 0.4; sfxLevel();
+      burst(p.x, p.y - 60, 46, ['#ffd166', '#ff8c42', '#ffffff', '#7ff0ff'], 360, 0.9, 80);
+      syncHud();
+    }
+    // ugrás
+    if (p.onGround) { p.jumps = 0; p.coyote = 0.1; } else if (p.coyote > 0) p.coyote -= dt;
+    if (jumpPressed) { p.jumpBuf = 0.13; jumpPressed = false; }
+    if (p.jumpBuf > 0) {
+      p.jumpBuf -= dt;
+      if (p.coyote > 0 || p.jumps < 1) {
+        if (p.coyote <= 0) p.jumps = 1; else p.jumps = 0;
+        p.vy = -760; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; p.slide = 0;
+        burst(p.x, p.y, 10, ['rgba(255,240,210,.9)', 'rgba(255,200,120,.8)'], 170, 0.4, 240);
+        if (p.jumps === 0) sfxJump(); else { sfxJump2(); burst(p.x, p.y - 20, 8, ['#7ff0ff', '#ffffff'], 150, 0.35, 0); }
+      }
+    }
+    if (!jumpHeld && p.vy < -300) p.vy = -300;
+    p.vy += 2200 * dt; if (p.vy > 1400) p.vy = 1400;
+    p.y += p.vy * dt;
+    if (p.y >= GROUND) {
+      if (!p.onGround) { burst(p.x, GROUND, 8, ['rgba(255,235,200,.8)'], 140, 0.3, 240); }
+      p.y = GROUND; p.vy = 0; p.onGround = true;
+    }
+    // csúszás
+    if (slideHeld && p.onGround) { if (p.slide <= 0) sfxSlide(); p.slide = Math.max(p.slide, 0.35); }
+    if (p.slide > 0) { p.slide -= dt; if (Math.random() < 0.6) burst(p.x - 10, GROUND - 4, 1, ['rgba(255,230,190,.6)'], 90, 0.3, 120); }
+    p.duck += ((p.slide > 0 ? 0.5 : 1) - p.duck) * Math.min(1, dt * 16);
+    p.run += dt * (p.onGround ? sp / 42 : 4);
+    if (p.onGround && Math.random() < 0.4) G.parts.push({ x: p.x - 16, y: GROUND - 2, vx: -rnd(40, 120), vy: -rnd(10, 60), life: 0.3, max: 0.3, col: 'rgba(255,240,210,.55)', s: rnd(1.6, 3.4), g: 100 });
+    // akadályok mozgatása
+    for (var i = G.obs.length - 1; i >= 0; i--) {
+      var o = G.obs[i]; o.x -= sp * dt;
+      if (o.kind === 'drone') { o.t += dt; o.y = GROUND - 96 + Math.sin(o.t * 3) * 6; }
+      if (o.x + o.w < -40) { G.obs.splice(i, 1); continue; }
+      // ütközés
+      var ph = 46 * p.duck, py = p.y - ph;
+      var px = p.x - 15, pw = 30;
+      if (px + pw > o.x + 5 && px < o.x + o.w - 5 && py + ph > o.y + 5 && py < o.y + o.h - 4) {
+        if (!o.hit) { o.hit = true; hurt(); if (G.state !== 'playing') return; }
+      }
+    }
+    // érmék
+    for (var c = G.coinsArr.length - 1; c >= 0; c--) {
+      var co = G.coinsArr[c]; co.x -= sp * dt;
+      if (co.x < -40) { G.coinsArr.splice(c, 1); continue; }
+      if (!co.got && Math.abs(co.x - p.x) < 28 && Math.abs(co.y - (p.y - 24 * p.duck)) < 46) {
+        co.got = true; G.coins++; G.score += 10; sfxCoin();
+        burst(co.x, co.y, 12, ['#ffd166', '#fff3b0', '#ffffff'], 190, 0.5, 120);
+        G.coinsArr.splice(c, 1);
+      }
+    }
+    // új akadály
+    G.nextSpawn -= sp * dt;
+    if (G.nextSpawn <= 0) {
+      spawnPattern();
+      G.spawnGap = Math.max(300, 560 - G.level * 26) + rnd(0, 150);
+      G.nextSpawn = G.spawnGap;
+    }
+    // részecskék
+    for (var q = G.parts.length - 1; q >= 0; q--) { var pt = G.parts[q]; pt.life -= dt; if (pt.life <= 0) { G.parts.splice(q, 1); continue; } pt.vy += pt.g * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.x -= sp * dt * 0.35; }
+  }
+
+  /* ---------- rajzolás ---------- */
+  function drawBg() {
+    var g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#1b1240'); g.addColorStop(0.4, '#5b2a86'); g.addColorStop(0.7, '#d9578a'); g.addColorStop(0.88, '#ff9a5c'); g.addColorStop(1, '#ffcf87');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    // csillagok
+    for (var i = 0; i < 50; i++) { var x = ((i * 173.1 - G.dist * 0.02) % VW + VW) % VW, y = (i * 47.3) % 190; ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + 0.55 * Math.abs(Math.sin(G.t * 1.3 + i))) + ')'; ctx.fillRect(x, y, 2, 2); }
+    // nap
+    var sx = VW * 0.74, sy = 250, rg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 190);
+    rg.addColorStop(0, 'rgba(255,240,190,.95)'); rg.addColorStop(0.22, 'rgba(255,190,110,.6)'); rg.addColorStop(1, 'rgba(255,140,90,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(sx, sy, 190, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff1c2'; ctx.beginPath(); ctx.arc(sx, sy, 56, 0, 6.283); ctx.fill();
+    // felhők
+    if (!G.clouds.length) for (var c = 0; c < 8; c++) G.clouds.push({ x: Math.random() * 2000, y: 70 + Math.random() * 150, s: 0.6 + Math.random() * 0.9, sp: 0.06 + Math.random() * 0.06 });
+    for (var k = 0; k < G.clouds.length; k++) { var cl = G.clouds[k]; var cx = ((cl.x - G.dist * cl.sp) % (VW + 500) + (VW + 500)) % (VW + 500) - 220; ctx.fillStyle = 'rgba(255,220,240,.16)'; ctx.beginPath(); ctx.ellipse(cx, cl.y, 76 * cl.s, 22 * cl.s, 0, 0, 6.283); ctx.ellipse(cx + 48 * cl.s, cl.y + 8 * cl.s, 54 * cl.s, 17 * cl.s, 0, 0, 6.283); ctx.ellipse(cx - 46 * cl.s, cl.y + 9 * cl.s, 46 * cl.s, 15 * cl.s, 0, 0, 6.283); ctx.fill(); }
+    // hegyek
+    function ridge(off, amp, base, col, k) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, VH);
+      for (var x = 0; x <= VW; x += 10) { var wx = (x + G.dist * k) * 0.004 + off; ctx.lineTo(x, base - Math.abs(Math.sin(wx)) * amp - Math.sin(wx * 3.1) * amp * 0.25); }
+      ctx.lineTo(VW, VH); ctx.closePath(); ctx.fill();
+    }
+    ridge(0.3, 120, 430, 'rgba(70,36,110,.65)', 0.12);
+    ridge(1.7, 90, 440, 'rgba(44,22,74,.85)', 0.26);
+    // városi sziluett
+    ctx.fillStyle = 'rgba(24,12,44,.92)';
+    for (var b = 0; b < 34; b++) {
+      var bw = 30 + ((b * 37) % 46), bh = 40 + ((b * 91) % 110);
+      var bx = ((b * 86 - G.dist * 0.42) % (VW + 260) + (VW + 260)) % (VW + 260) - 130;
+      ctx.fillRect(bx, GROUND - bh, bw, bh);
+      ctx.fillStyle = 'rgba(255,210,120,.35)';
+      for (var wy = GROUND - bh + 10; wy < GROUND - 12; wy += 18) for (var wxs = bx + 6; wxs < bx + bw - 8; wxs += 14) if ((wxs + wy + b) % 5 === 0) ctx.fillRect(wxs, wy, 5, 7);
+      ctx.fillStyle = 'rgba(24,12,44,.92)';
+    }
+  }
+  function drawGround() {
+    var g = ctx.createLinearGradient(0, GROUND, 0, VH);
+    g.addColorStop(0, '#2a1c4a'); g.addColorStop(0.1, '#1c1236'); g.addColorStop(1, '#0d0820');
+    ctx.fillStyle = g; ctx.fillRect(0, GROUND, VW, VH - GROUND);
+    // neon vonal
+    ctx.save(); ctx.shadowColor = '#ff7ad9'; ctx.shadowBlur = 18; ctx.strokeStyle = '#ff8fe0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, GROUND + 1.5); ctx.lineTo(VW, GROUND + 1.5); ctx.stroke(); ctx.restore();
+    // mozgó csíkok
+    var off = (G.dist * 0.9) % 90;
+    ctx.strokeStyle = 'rgba(255,180,240,.18)'; ctx.lineWidth = 2;
+    for (var x = -off; x < VW + 90; x += 90) { ctx.beginPath(); ctx.moveTo(x, GROUND + 4); ctx.lineTo(x - 40, VH); ctx.stroke(); }
+    // fű pászmák
+    ctx.strokeStyle = 'rgba(120,255,220,.35)'; ctx.lineWidth = 2;
+    for (var fx = -((G.dist * 1.0) % 60); fx < VW + 60; fx += 60) { ctx.beginPath(); ctx.moveTo(fx, GROUND + 2); ctx.lineTo(fx - 5, GROUND - 10); ctx.moveTo(fx + 6, GROUND + 2); ctx.lineTo(fx + 9, GROUND - 8); ctx.stroke(); }
+  }
+  function drawObs(o) {
+    if (o.kind === 'crate' || o.kind === 'wall') {
+      var g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
+      if (o.kind === 'crate') { g.addColorStop(0, '#ffb86b'); g.addColorStop(0.5, '#e07b39'); g.addColorStop(1, '#8f3f1c'); }
+      else { g.addColorStop(0, '#ff8fa8'); g.addColorStop(0.5, '#d6335f'); g.addColorStop(1, '#6d1030'); }
+      ctx.save(); ctx.shadowColor = o.kind === 'crate' ? 'rgba(255,160,90,.6)' : 'rgba(255,80,120,.65)'; ctx.shadowBlur = 16;
+      ctx.fillStyle = g; rr(o.x, o.y, o.w, o.h, 8); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2; rr(o.x + 4, o.y + 4, o.w - 8, o.h - 8, 5); ctx.stroke();
+      if (o.kind === 'crate') { ctx.beginPath(); ctx.moveTo(o.x + 5, o.y + 5); ctx.lineTo(o.x + o.w - 5, o.y + o.h - 5); ctx.moveTo(o.x + o.w - 5, o.y + 5); ctx.lineTo(o.x + 5, o.y + o.h - 5); ctx.stroke(); }
+      else { ctx.fillStyle = 'rgba(255,255,255,.5)'; for (var i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(o.x + o.w / 2, o.y + 18 + i * 22, 3.5, 0, 6.283); ctx.fill(); } }
+    } else if (o.kind === 'spike') {
+      var n = Math.floor(o.w / 16);
+      for (var k = 0; k < n; k++) {
+        var x0 = o.x + k * (o.w / n);
+        var gr = ctx.createLinearGradient(x0, o.y, x0, o.y + o.h); gr.addColorStop(0, '#fff0f4'); gr.addColorStop(0.5, '#ff6b9a'); gr.addColorStop(1, '#8f1f44');
+        ctx.save(); ctx.shadowColor = 'rgba(255,90,140,.6)'; ctx.shadowBlur = 10; ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.moveTo(x0, o.y + o.h); ctx.lineTo(x0 + o.w / n / 2, o.y); ctx.lineTo(x0 + o.w / n, o.y + o.h); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+    } else if (o.kind === 'drone') {
+      ctx.save(); ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+      ctx.shadowColor = '#7ff0ff'; ctx.shadowBlur = 18;
+      var g2 = ctx.createLinearGradient(-o.w / 2, -o.h / 2, o.w / 2, o.h / 2); g2.addColorStop(0, '#b8f6ff'); g2.addColorStop(0.5, '#4ac8ff'); g2.addColorStop(1, '#2b5fd9');
+      ctx.fillStyle = g2; rr(-o.w / 2, -o.h / 2 + 6, o.w, o.h - 12, 12); ctx.fill(); ctx.shadowBlur = 0;
+      // rotorok
+      ctx.strokeStyle = 'rgba(200,250,255,.8)'; ctx.lineWidth = 3;
+      var bl = Math.sin(o.t * 30) * 10;
+      ctx.beginPath(); ctx.moveTo(-o.w / 2 - 14, -o.h / 2 + 2); ctx.lineTo(-o.w / 2 + 14, -o.h / 2 + 2 + bl * 0.2); ctx.moveTo(o.w / 2 - 14, -o.h / 2 + 2 - bl * 0.2); ctx.lineTo(o.w / 2 + 14, -o.h / 2 + 2); ctx.stroke();
+      // szem
+      ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(6, 0, 7, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -2, 2.4, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+  }
+  function drawCoin(c) {
+    var w = Math.abs(Math.cos(G.t * 4 + c.x * 0.01)) * 13 + 3;
+    ctx.save(); ctx.translate(c.x, c.y + Math.sin(G.t * 3 + c.x * 0.02) * 3);
+    ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 16;
+    var g = ctx.createLinearGradient(-13, -13, 13, 13); g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#ffd166'); g.addColorStop(1, '#e09b1a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, w, 13, 0, 0, 6.283); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 0, Math.max(1.5, w - 3), 10, 0, 0, 6.283); ctx.stroke();
+    ctx.restore();
+  }
+  function drawPlayer() {
+    var p = G.player; var flick = p.inv > 0 && Math.floor(G.t * 20) % 2 === 0;
+    var duck = p.duck, h = 46 * duck, w = 30 + (1 - duck) * 10;
+    ctx.save(); ctx.translate(p.x, p.y - h / 2);
+    ctx.globalAlpha = flick ? 0.45 : 1;
+    // lábak
+    var run = p.onGround ? Math.sin(p.run) : 0.6;
+    var legLen = 14 * duck;
+    ctx.strokeStyle = '#2b4fd9'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    if (p.onGround) {
+      ctx.beginPath(); ctx.moveTo(-4, h / 2 - 8); ctx.lineTo(-4 + run * 12, h / 2 + legLen * 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, h / 2 - 8); ctx.lineTo(4 - run * 12, h / 2 + legLen * 0.5); ctx.stroke();
+    } else { ctx.beginPath(); ctx.moveTo(-4, h / 2 - 8); ctx.lineTo(-10, h / 2 + 6); ctx.moveTo(4, h / 2 - 8); ctx.lineTo(10, h / 2 + 2); ctx.stroke(); }
+    // test
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+    var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, '#fff0a8'); g.addColorStop(0.5, '#ffb347'); g.addColorStop(1, '#ff6b3d');
+    ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h - 2, 12 * duck); ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    // arc
+    var ey = -h / 2 + 15 * duck;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(4, ey, 6 * duck + 1, 7 * duck + 1, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#1a1030'; ctx.beginPath(); ctx.arc(6.5, ey + 1, 3 * duck + 0.6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(7.4, ey - 0.6, 1.1, 0, 6.283); ctx.fill();
+    // sál (lobog)
+    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.moveTo(-w / 2 + 2, -h / 2 + 10); ctx.quadraticCurveTo(-w / 2 - 22, -h / 2 + 4 + Math.sin(G.t * 12) * 6, -w / 2 - 36, -h / 2 + 16 + Math.sin(G.t * 12 + 1) * 8); ctx.quadraticCurveTo(-w / 2 - 20, -h / 2 + 20, -w / 2 + 2, -h / 2 + 22); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function draw() {
+    ctx.setTransform(DPR * SC, 0, 0, DPR * SC, 0, 0);
+    ctx.save();
+    if (G.shake > 0) ctx.translate(rnd(-G.shake, G.shake), rnd(-G.shake, G.shake));
+    drawBg();
+    ctx.save(); drawGround(); ctx.restore();
+    if (G.state !== 'menu') {
+      for (var i = 0; i < G.obs.length; i++) if (G.obs[i].x < VW + 80) drawObs(G.obs[i]);
+      for (var c = 0; c < G.coinsArr.length; c++) if (G.coinsArr[c].x < VW + 40) drawCoin(G.coinsArr[c]);
+      for (var q = 0; q < G.parts.length; q++) { var pt = G.parts[q]; var a = Math.max(0, pt.life / pt.max); ctx.globalAlpha = a; ctx.fillStyle = pt.col; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.s * (0.4 + a * 0.6), 0, 6.283); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      drawPlayer();
+    }
+    // sebességvonalak
+    if (G.state === 'playing' && G.speed > 520) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + Math.min(0.3, (G.speed - 520) / 900) + ')'; ctx.lineWidth = 2;
+      for (var s = 0; s < 10; s++) { var yy = 120 + ((s * 71 + (G.t * 500) % 300) % 320); var xx = ((s * 211 - (G.dist * 3)) % VW + VW) % VW; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - 70, yy); ctx.stroke(); }
+    }
+    if (G.flash > 0) { ctx.fillStyle = 'rgba(255,200,150,' + (G.flash * 0.45).toFixed(2) + ')'; ctx.fillRect(0, 0, VW, VH); }
+    ctx.restore();
+  }
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.045, (now - last) / 1000); last = now;
+    if (G.state === 'playing') update(dt);
+    else { G.t += dt * 0.6; for (var q = G.parts.length - 1; q >= 0; q--) { var pt = G.parts[q]; pt.life -= dt; if (pt.life <= 0) { G.parts.splice(q, 1); continue; } pt.vy += pt.g * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; } }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- bemenet ---------- */
+  window.addEventListener('keydown', function (ev) {
+    var c = ev.code;
+    if (c === 'Space' || c === 'ArrowUp' || c === 'KeyW') { ev.preventDefault(); if (!jumpHeld) jumpPressed = true; jumpHeld = true; }
+    if (c === 'ArrowDown' || c === 'KeyS') { ev.preventDefault(); slideHeld = true; }
+    if (c === 'KeyP' || c === 'Escape') { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); }
+    if (c === 'Enter') { if (G.state === 'menu' || G.state === 'over') start(); }
+  });
+  window.addEventListener('keyup', function (ev) {
+    var c = ev.code;
+    if (c === 'Space' || c === 'ArrowUp' || c === 'KeyW') jumpHeld = false;
+    if (c === 'ArrowDown' || c === 'KeyS') slideHeld = false;
+  });
+  var tStart = null;
+  cvs.addEventListener('pointerdown', function (ev) { resumeAudio(); tStart = { x: ev.clientX, y: ev.clientY, slid: false, t: performance.now() }; });
+  cvs.addEventListener('pointermove', function (ev) { if (tStart && !tStart.slid && ev.clientY - tStart.y > 46) { tStart.slid = true; slideHeld = true; } });
+  cvs.addEventListener('pointerup', function (ev) {
+    if (!tStart) return; var dx = ev.clientX - tStart.x, dy = ev.clientY - tStart.y;
+    if (!tStart.slid && Math.hypot(dx, dy) < 18 && performance.now() - tStart.t < 350) { jumpPressed = true; jumpHeld = false; }
+    slideHeld = false; tStart = null;
+  });
+  function bindHold(id, on, off) {
+    var el = document.getElementById(id);
+    el.addEventListener('pointerdown', function (ev) { ev.preventDefault(); el.classList.add('down'); resumeAudio(); on(); });
+    var up = function () { el.classList.remove('down'); if (off) off(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  }
+  bindHold('tJump', function () { jumpPressed = true; jumpHeld = true; }, function () { jumpHeld = false; });
+  bindHold('tSlide', function () { slideHeld = true; }, function () { slideHeld = false; });
+  document.getElementById('btnStart').addEventListener('click', start);
+  document.getElementById('btnAgain').addEventListener('click', start);
+  document.getElementById('btnResume').addEventListener('click', resume);
+  document.getElementById('btnPause').addEventListener('click', function () { if (G.state === 'playing') pause(); else if (G.state === 'paused') resume(); });
+  document.getElementById('btnSound').addEventListener('click', function () { muted = !muted; store.set('muted', muted); this.textContent = muted ? '🔇' : '🔊'; if (!muted) resumeAudio(); });
+  document.getElementById('btnSound').textContent = muted ? '🔇' : '🔊';
+  window.addEventListener('blur', function () { if (G.state === 'playing') pause(); });
+
+  window.__game = {
+    title: TITLE, ready: true, start: start, pause: pause, resume: resume, restart: start,
+    get state() { return G.state; }, get score() { return G.score; }, get level() { return G.level; }, get lives() { return G.lives; },
+    get best() { return best; }, get dist() { return Math.floor(G.dist / 10); }, get speed() { return Math.round(G.speed); }, get coins() { return G.coins; },
+    debug: { jump: function () { jumpPressed = true; }, slide: function (on) { slideHeld = !!on; }, obs: function () { return G.obs.length; } }
+  };
+})();
+</script>
+</body>
+</html>
