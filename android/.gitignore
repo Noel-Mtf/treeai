@@ -1,0 +1,29 @@
+# TreeAI Android – helyi és titkos fájlok (ezek soha nem kerülnek a repóba)
+local.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+key.properties
+keystore.properties
+.env
+.env.*
+secrets.json
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Build kimenetek és Gradle gyorsítótár
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
