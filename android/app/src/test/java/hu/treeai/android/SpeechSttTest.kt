@@ -272,7 +272,9 @@ class SpeechSttTest {
         val savedB = SpeechStt.builtinSource
         val savedG = SpeechStt.groqSource
         try {
-            // a BuildConfig-értékek a tesztbuildben üresek → nincs beépített útvonal
+            // üres forrásnál nincs beépített útvonal (a CI-buildben a BuildConfig már tartalmazhatja a titkokat)
+            SpeechStt.builtinSource = { null }
+            SpeechStt.groqSource = { "" }
             assertNull(SpeechStt.builtinConfig())
             assertEquals("", SpeechStt.groqKey())
             // a beépített titkok forrása felülírható (a build a GitHub Secretekből tölti)
