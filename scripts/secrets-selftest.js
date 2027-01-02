@@ -136,7 +136,7 @@ for (const k of ['WORKERS_AI_TOKEN', 'CF_ACCOUNT_ID', 'GROQ_API_KEY']) {
 {
   const a = process.env.WORKERS_AI_TOKEN; const b = process.env.CF_ACCOUNT_ID; const g = process.env.GROQ_API_KEY;
   runtime._ignoreFilesForTests(true);
-  delete process.env.WORKERS_AI_TOKEN; delete process.env.CF_ACCOUNT_ID;
+  delete process.env.WORKERS_AI_TOKEN; delete process.env.CF_ACCOUNT_ID; delete process.env.GROQ_API_KEY; // a CI-buildben ezek a GitHub Secretekből már bent lehetnek
   assert.strictEqual(runtime.workersAi(), null, 'token és fiók nélkül nincs beépített beszédleírás');
   assert.strictEqual(runtime.hasWorkersAi(), false);
   process.env.WORKERS_AI_TOKEN = 'cf-minta-token-123';
